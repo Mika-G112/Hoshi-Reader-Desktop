@@ -1,175 +1,215 @@
 <script lang="ts">
-  import { ask } from "@tauri-apps/plugin-dialog";
-  import { Eye, EyeOff, Menu, Pencil, Plus, Trash2 } from "@lucide/svelte";
-  import SettingToggle from "./SettingToggle.svelte";
-  import { shellConfig, saveShellConfig } from "./shellConfig.svelte";
-  import { createShelf, deleteShelf, moveShelves, renameShelf, shelves } from "./shelves.svelte";
-  import { Sortable } from "./sortable.svelte";
+  import { Eye, EyeOff, FolderCog, Menu, Pencil, Plus, Trash2 } from '@lucide/svelte'
+  import SettingToggle from './SettingToggle.svelte'
+  import { shellConfig, saveShellConfig } from './shellConfig.svelte'
+  import { createShelf, deleteShelf, moveShelves, renameShelf, shelves } from './shelves.svelte'
+  import { Sortable } from './sortable.svelte'
+  import Button from './components/Button.svelte'
+  import Toast from './Toast.svelte'
+  import Dialog from './components/Dialog.svelte'
+  import AlertDialog from './components/AlertDialog.svelte'
 
-  let { onRename }: { onRename: (name: string, newName: string) => void } = $props();
+  let { onRename }: { onRename: (name: string, newName: string) => void } = $props()
 
-  let dialog = $state<HTMLDialogElement>();
-  let newShelfName = $state("");
-  let renameDialog = $state<HTMLDialogElement>();
-  let renameName = $state("");
-  let renameText = $state("");
-  const renamedName = $derived(renameText.trim().normalize("NFC"));
-  const canRename = $derived(
-    renamedName !== "" && !shelves.list.some((shelf) => shelf.name === renamedName),
-  );
+  let renameDialogOpen = $state(false)
+  let addDialogOpen = $state(false)
+  let removeDialogOpen = $state(false)
 
-  const sort = new Sortable({ list: () => shelves.list, commit: moveShelves });
+  let newShelfName = $state('')
+  let removeName = $state('')
+  let renameName = $state('')
+  let renameText = $state('')
+  let toast = $state<ReturnType<typeof Toast>>()
+  const renamedName = $derived(renameText.trim().normalize('NFC'))
+  const canRename = $derived(renamedName !== '' && !shelves.list.some(shelf => shelf.name === renamedName))
 
-  export async function removeShelf(name: string) {
-    if (!(await ask(`Delete "${name}"?`, { kind: "warning", okLabel: "Delete", cancelLabel: "Cancel" }))) return;
-    await deleteShelf(name);
-    setHidden(name, false);
+  const sort = new Sortable({ list: () => shelves.list, commit: moveShelves })
+
+  export async function removeShelf() {
+    await deleteShelf(removeName)
+    removeDialogOpen = false
+    setHidden(removeName, false)
   }
 
   export function setHidden(name: string, hidden: boolean) {
-    const rest = shellConfig.hiddenShelves.filter((shelf) => shelf !== name);
-    shellConfig.hiddenShelves = hidden ? [...rest, name] : rest;
-    saveShellConfig();
+    const rest = shellConfig.hiddenShelves.filter(shelf => shelf !== name)
+    shellConfig.hiddenShelves = hidden ? [...rest, name] : rest
+    saveShellConfig()
   }
 
   export function openRename(name: string) {
-    renameName = name;
-    renameText = name;
-    renameDialog?.showModal();
+    renameName = name
+    renameText = name
+    renameDialogOpen = true
+  }
+
+  export function openAddShelf() {
+    addDialogOpen = true
+  }
+
+  export function openRemove(name: string) {
+    removeDialogOpen = true
+    removeName = name
   }
 
   async function saveRename() {
-    if (!canRename) return;
-    const newName = renamedName;
-    renameDialog?.close();
-    await renameShelf(renameName, newName);
-    shellConfig.hiddenShelves = shellConfig.hiddenShelves.map((shelf) => (shelf === renameName ? newName : shelf));
-    saveShellConfig();
-    onRename(renameName, newName);
+    if (!canRename) return
+    const newName = renamedName
+    renameDialogOpen = false
+    await renameShelf(renameName, newName)
+    shellConfig.hiddenShelves = shellConfig.hiddenShelves.map(shelf => (shelf === renameName ? newName : shelf))
+    saveShellConfig()
+    onRename(renameName, newName)
   }
 
-  export function show() {
-    dialog?.showModal();
-  }
-
-  function add() {
-    const name = newShelfName.trim().normalize("NFC");
-    if (!name) return;
-    createShelf(name);
-    newShelfName = "";
+  async function add() {
+    const name = newShelfName.trim().normalize('NFC')
+    if (!name) return
+    const message = await createShelf(name)
+    if (message) {
+      toast?.show(message, 'error')
+      newShelfName = ''
+      return
+    }
+    addDialogOpen = false
+    newShelfName = ''
   }
 </script>
 
-<dialog class="modal" bind:this={dialog}>
-  <div class="modal-box flex flex-col gap-5">
-    <h3 class="text-base font-semibold">Manage Shelves</h3>
+<Dialog class="p-4">
+  {#snippet trigger({ props })}
+    <Button variant="ghost" class="size-6" {...props}>
+      <FolderCog class="size-4" />
+    </Button>
+  {/snippet}
 
-    <SettingToggle label="Series Shelves" bind:checked={shellConfig.showSeries} onchange={saveShellConfig} />
-    <SettingToggle label="Author Shelves" bind:checked={shellConfig.showAuthors} onchange={saveShellConfig} />
-    <SettingToggle label="Completed Shelf" bind:checked={shellConfig.showCompleted} onchange={saveShellConfig} />
+  {#snippet title()}
+    <h3 class="mb-2 text-center">Manage Shelves</h3>
+  {/snippet}
+  <div class="flex flex-col">
+    <div>
+      <SettingToggle label="Series Shelves" bind:checked={shellConfig.showSeries} onchange={saveShellConfig} />
+      <SettingToggle label="Author Shelves" bind:checked={shellConfig.showAuthors} onchange={saveShellConfig} />
+      <SettingToggle label="Completed Shelf" bind:checked={shellConfig.showCompleted} onchange={saveShellConfig} />
+    </div>
 
-    <div class="flex flex-col gap-2">
-      <h4 class="text-xs font-medium uppercase tracking-wide text-base-content/60">Shelves</h4>
+    <div class="mt-2 flex flex-col gap-2">
+      <div class="flex items-center justify-between">
+        <h4 class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Shelves</h4>
+        <Button variant="ghost" class="p-0.5" onclick={openAddShelf}>
+          <Plus class="size-4" />
+        </Button>
+      </div>
       {#if shelves.list.length === 0}
-        <div
-          class="flex h-12 items-center justify-center rounded-box border border-base-300 text-sm text-base-content/60"
-        >
+        <div class="flex h-12 items-center justify-center rounded-lg border text-sm text-muted-foreground">
           No Shelves
         </div>
       {:else}
-        <ul class="list rounded-box border border-base-300" use:sort.container>
+        <ul class="max-h-[50vh] overflow-y-auto rounded-lg border" use:sort.container>
           {#each shelves.list as shelf, index (shelf.name)}
             {@const hidden = shellConfig.hiddenShelves.includes(shelf.name)}
-            <li class="list-row items-center {sort.index === index ? 'opacity-50' : ''}">
-              <p class="list-col-grow truncate text-sm {hidden ? 'text-base-content/50' : ''}">{shelf.name}</p>
-              <span class="text-xs tabular-nums text-base-content/50">{shelf.bookIds.length}</span>
-              <button
-                class="btn btn-ghost btn-xs btn-square text-base-content/50"
-                onclick={() => setHidden(shelf.name, !hidden)}
-              >
-                {#if hidden}
-                  <EyeOff class="size-4" />
-                {:else}
-                  <Eye class="size-4" />
-                {/if}
-              </button>
-              <button
-                class="btn btn-ghost btn-xs btn-square text-base-content/50"
-                onclick={() => openRename(shelf.name)}
-              >
-                <Pencil class="size-4" />
-              </button>
-              <button
-                class="btn btn-ghost btn-xs btn-square text-base-content/50"
-                onclick={() => removeShelf(shelf.name)}
-              >
-                <Trash2 class="size-4" />
-              </button>
-              <span
-                role="button"
-                tabindex="-1"
-                class="cursor-grab touch-none text-base-content/40"
-                onpointerdown={(e) => sort.start(index, e)}
-              >
-                <Menu class="size-4" />
-              </span>
+            <li
+              class={[
+                'flex h-12 w-full items-center border-b px-2 last:border-none',
+                sort.index === index && 'opacity-50'
+              ]}
+            >
+              <div class="flex items-center gap-2">
+                <span
+                  role="button"
+                  tabindex="-1"
+                  class="cursor-grab touch-none text-muted-foreground"
+                  onpointerdown={e => sort.start(index, e)}
+                >
+                  <Menu class="size-4.5" />
+                </span>
+                <p class={['truncate text-sm', hidden && 'text-muted-foreground']}>
+                  {shelf.name}
+                </p>
+              </div>
+              <div class="ml-auto flex items-center gap-1">
+                <span class="text-xs text-muted-foreground tabular-nums">
+                  {shelf.bookIds.length}
+                </span>
+                <Button variant="ghost" class="size-6" onclick={() => setHidden(shelf.name, !hidden)}>
+                  {#if hidden}
+                    <EyeOff class="size-4" />
+                  {:else}
+                    <Eye class="size-4" />
+                  {/if}
+                </Button>
+                <Button variant="ghost" class="size-6" onclick={() => openRename(shelf.name)}>
+                  <Pencil class="size-4" />
+                </Button>
+                <Button variant="ghost" class="size-6" onclick={() => openRemove(shelf.name)}>
+                  <Trash2 class="size-4" />
+                </Button>
+              </div>
             </li>
           {/each}
         </ul>
       {/if}
     </div>
-
-    <div class="flex flex-col gap-2">
-      <h4 class="text-xs font-medium uppercase tracking-wide text-base-content/60">Add Shelf</h4>
-      <div class="join">
-        <input
-          class="input input-sm join-item w-full"
-          placeholder="Shelf name"
-          bind:value={newShelfName}
-          onkeydown={(e) => {
-            if (e.key === "Enter") add();
-          }}
-        />
-        <button
-          class="btn btn-neutral btn-sm join-item"
-          onclick={add}
-          disabled={newShelfName.trim() === ""}
-        >
-          <Plus class="size-4" />
-        </button>
-      </div>
-    </div>
-
-    <div class="modal-action mt-0">
-      <form method="dialog">
-        <button class="btn btn-sm">Done</button>
-      </form>
-    </div>
   </div>
-  <form method="dialog" class="modal-backdrop">
-    <button>close</button>
-  </form>
-</dialog>
+</Dialog>
 
-<dialog class="modal" bind:this={renameDialog}>
-  <div class="modal-box">
-    <h3 class="mb-4 text-base font-semibold">Rename Shelf</h3>
+<Dialog bind:open={renameDialogOpen} class="max-w-85 p-4 sm:max-w-85!" showCloseButton={false}>
+  {#snippet title()}
+    <h3 class="mb-2 text-center">Rename Shelf</h3>
+  {/snippet}
+  <div>
     <input
-      class="input w-full"
+      class="h-9 min-h-8 w-full rounded-xl border px-2"
       placeholder="Shelf name"
       bind:value={renameText}
-      onkeydown={(e) => {
-        if (e.key === "Enter") saveRename();
+      onkeydown={e => {
+        if (e.key === 'Enter') saveRename()
       }}
     />
-    <div class="modal-action">
-      <form method="dialog">
-        <button class="btn btn-sm">Cancel</button>
-      </form>
-      <button class="btn btn-neutral btn-sm" disabled={!canRename} onclick={saveRename}>Save</button>
+    <div class="mt-2 flex gap-2">
+      <Button variant="outline" class="h-7 w-1/2" onclick={() => (renameDialogOpen = false)}>Cancel</Button>
+      <Button class="h-7 w-1/2" disabled={!canRename} onclick={saveRename}>Save</Button>
     </div>
   </div>
-  <form method="dialog" class="modal-backdrop">
-    <button>close</button>
-  </form>
-</dialog>
+</Dialog>
+
+<Dialog bind:open={addDialogOpen} class="max-w-85 p-4 sm:max-w-85!" showCloseButton={false}>
+  {#snippet title()}
+    <h3 class="mb-2 text-center">Add Shelf</h3>
+  {/snippet}
+  <div class="flex flex-col gap-2">
+    <input
+      class="h-9 min-h-8 w-full rounded-xl border px-2"
+      placeholder="Shelf name"
+      bind:value={newShelfName}
+      onkeydown={e => {
+        if (e.key === 'Enter') add()
+      }}
+    />
+    <div class="flex gap-2">
+      <Button
+        variant="outline"
+        class="h-7 w-1/2"
+        onclick={() => {
+          addDialogOpen = false
+          newShelfName = ''
+        }}
+      >
+        Cancel
+      </Button>
+      <Button class="h-7 w-1/2" disabled={newShelfName.trim() === ''} onclick={add}>Add</Button>
+    </div>
+  </div>
+</Dialog>
+
+<AlertDialog bind:open={removeDialogOpen} title="Delete Shelf" onConfirm={removeShelf}>
+  {#snippet description()}
+    <p class="mt-1 text-xs text-muted-foreground">
+      Are you sure you want to delete "
+      <span class="font-bold">{removeName}</span>
+      "?
+    </p>
+  {/snippet}
+</AlertDialog>
+
+<Toast bind:this={toast} />

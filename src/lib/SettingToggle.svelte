@@ -1,22 +1,20 @@
 <script lang="ts">
-  import SettingRow from "./SettingRow.svelte";
+  import Switch from './components/Switch.svelte'
+  import SettingRow from './SettingRow.svelte'
 
-  let { label, checked = $bindable(), compact = false, onchange }: {
-    label: string;
-    checked: boolean;
-    compact?: boolean;
-    onchange: () => void;
-  } = $props();
+  let {
+    label,
+    checked = $bindable(),
+    compact = false,
+    onchange
+  }: {
+    label: string
+    checked: boolean
+    compact?: boolean
+    onchange: () => void
+  } = $props()
 </script>
 
 <SettingRow {label} {compact}>
-  <input
-    type="checkbox"
-    class="toggle toggle-primary toggle-sm"
-    {checked}
-    onchange={(e) => {
-      checked = e.currentTarget.checked;
-      onchange();
-    }}
-  />
+  <Switch bind:checked onCheckedChange={() => onchange()} />
 </SettingRow>

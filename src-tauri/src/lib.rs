@@ -32,6 +32,7 @@ mod writing_tools;
 
 use book::OpenBook;
 use dict::LookupState;
+use tauri_plugin_window_state::StateFlags;
 
 static EXITING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -41,15 +42,17 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     wheel::mac::install();
 
+    let window_state_flags = StateFlags::all() & !StateFlags::VISIBLE;
+
+    #[cfg(windows)]
+    let window_state_flags = window_state_flags & !StateFlags::DECORATIONS;
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_window_state::Builder::default()
-                .with_state_flags(
-                    tauri_plugin_window_state::StateFlags::all()
-                        & !tauri_plugin_window_state::StateFlags::VISIBLE,
-                )
+                .with_state_flags(window_state_flags)
                 .build(),
         )
         .manage(OpenBook::default())

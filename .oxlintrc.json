@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "oxc"
+  ],
+  "env": {
+    "browser": true,
+    "es2022": true
+  },
+  "categories": {
+    "correctness": "warn",
+    "suspicious": "warn",
+    "perf": "warn"
+  },
+  "rules": {
+    "typescript/no-explicit-any": "warn",
+    "typescript/no-unused-vars": "warn",
+    "typescript/consistent-type-imports": "warn",
+    "oxc/no-barrel-file": "off",
+    "unicorn/prefer-node-protocol": "warn",
+    "unicorn/no-array-for-each": "off"
+  },
+  "ignorePatterns": [
+    "node_modules/",
+    "dist/",
+    ".svelte-kit/",
+    "build/",
+    "coverage/"
+  ]
+}

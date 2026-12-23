@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": [],
+  "arrowParens": "avoid",
+  "bracketSameLine": false,
+  "bracketSpacing": true,
+  "semi": false,
+  "singleQuote": true,
+  "jsxSingleQuote": false,
+  "quoteProps": "as-needed",
+  "trailingComma": "none",
+  "singleAttributePerLine": false,
+  "htmlWhitespaceSensitivity": "css",
+  "proseWrap": "always",
+  "tabWidth": 2,
+  "useTabs": false,
+  "embeddedLanguageFormatting": "auto",
+  "printWidth": 120,
+  "svelte": {
+    "allowShorthand": true,
+    "indentScriptAndStyle": true,
+    "sortOrder": "options-scripts-markup-styles"
+  },
+  "sortTailwindcss": {
+    "stylesheet": "./src/app.css",
+    "preserveWhitespace": true
+  }
+}
