@@ -127,8 +127,9 @@
   });
 </script>
 
-<div class="h-full w-full px-12 pb-6">
+<div class="h-full w-full p-2 sm:p-4">
   <div
+    role="presentation"
     bind:this={viewport}
     bind:clientWidth={width}
     bind:clientHeight={height}

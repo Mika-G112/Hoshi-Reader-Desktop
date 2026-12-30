@@ -15,6 +15,8 @@
     label?: string | Snippet
     offLabel?: string | Snippet
     onLabel?: string | Snippet
+    sliderColor?: 'primary' | 'muted'
+    equalWidth?: boolean
     disabled?: boolean
     class?: string
     'aria-label'?: string

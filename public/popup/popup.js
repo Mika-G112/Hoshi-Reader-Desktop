@@ -797,7 +797,7 @@ function renderDefinitionImageToCanvas(canvas, image, usedWidth, invAspectRatio,
     
     if (appearance === 'monochrome') {
         context.globalCompositeOperation = 'source-in';
-        context.fillStyle = window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? '#ffffff' : '#000000';
+        context.fillStyle = getComputedStyle(document.body).color;
         context.fillRect(0, 0, canvas.width, canvas.height);
         context.globalCompositeOperation = 'source-over';
     }
@@ -934,6 +934,7 @@ function renderStructuredContent(parent, node, language = null, dictName = null,
         if (isLinkArray && node.length > 1) {
             const ul = document.createElement('ul');
             ul.classList.add('glossary-list');
+            if (!exporting) ul.classList.add('glossary-link-list');
             node.forEach(child => {
                 const li = document.createElement('li');
                 renderStructuredContent(li, child, language, dictName, exporting);
@@ -1768,8 +1769,7 @@ function createGlossarySection(dictName, contents, isFirst, entryIdx) {
     dictWrapper.appendChild(el('style', {
         textContent: `
             :where(div)[data-dictionary="${dictName}"] {
-                @media (prefers-color-scheme: light) { color: #000; }
-                @media (prefers-color-scheme: dark) { color: #fff; }
+                color: var(--text-color);
                 ${dictStyle}
             }
         `.trim()
@@ -1965,7 +1965,7 @@ function navigate(org, to) {
 window.navigateBack = () => navigate(backStack, forwardStack);
 window.navigateForward = () => navigate(forwardStack, backStack);
 
-const MASONRY_GAP = 5;
+const MASONRY_GAP = 6;
 const HAS_NATIVE_MASONRY = CSS.supports('display', 'grid-lanes');
 let masonryRaf = null;
 let masonryObserver = null;
@@ -2128,12 +2128,12 @@ window.renderPopup = function() {
         layoutStyle.id = 'popup-two-column-layout';
         layoutStyle.textContent = (HAS_NATIVE_MASONRY
                                    ? [
-                                       `.glossary-sections { display: grid-lanes; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: ${MASONRY_GAP}px; align-items: start; margin-top: calc(8px * var(--popup-scale)); }`,
+                                       `.glossary-sections { display: grid-lanes; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: ${MASONRY_GAP}px; align-items: start; margin-top: calc(6px * var(--popup-scale)); }`,
                                        `.glossary-sections > .glossary-group { margin-top: 0; }`,
                                        `.glossary-sections.single-section { display: block; }`,
                                    ]
                                    : [
-                                       `.glossary-sections { position: relative; margin-top: calc(8px * var(--popup-scale)); }`,
+                                       `.glossary-sections { position: relative; margin-top: calc(6px * var(--popup-scale)); }`,
                                        `.glossary-sections > .glossary-group { margin-top: 0; }`,
                                        `.glossary-sections:not(.single-section) > .glossary-group { position: absolute; left: 0; top: 0; visibility: hidden; }`,
                                        `.glossary-sections.single-section { display: block; }`,
@@ -2172,7 +2172,7 @@ window.renderPopup = function() {
         const pitchStyle = document.createElement('style');
         pitchStyle.id = 'popup-compact-pitch-accents';
         pitchStyle.textContent = `
-            .pitch-entries, .pitch-entries > li { display: inline; }
+            .pitch-entries, .pitch-entries > li { display: inline; margin: 0; }
             .pitch-entries > li { white-space: nowrap; }
             .pitch-entries > li:not(:last-child)::after { content: " | "; opacity: 0.6; white-space: normal; }
             .pitch-dict-label { margin-right: 4px; }

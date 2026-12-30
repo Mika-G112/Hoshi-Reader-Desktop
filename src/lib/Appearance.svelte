@@ -1,130 +1,177 @@
 <script lang="ts">
-  import { invoke } from "@tauri-apps/api/core";
-  import { ask, open } from "@tauri-apps/plugin-dialog";
-  import { Plus, Trash2 } from "@lucide/svelte";
-  import { defaultFonts, readerConfig, saveReaderConfig } from "./readerConfig.svelte";
-  import type { ProgressCount } from "./readerConfig.svelte";
-  import SettingGroup from "./SettingGroup.svelte";
-  import SettingsSection from "./SettingsSection.svelte";
-  import SettingRow from "./SettingRow.svelte";
-  import SettingToggle from "./SettingToggle.svelte";
-  import SettingStepper from "./SettingStepper.svelte";
-  import SettingSlider from "./SettingSlider.svelte";
-  import type { FontInfo } from "./types";
+  import { invoke } from '@tauri-apps/api/core'
+  import { ask, open } from '@tauri-apps/plugin-dialog'
+  import { defaultFonts, readerConfig, saveReaderConfig } from './readerConfig.svelte'
+  import type { ProgressCount } from './readerConfig.svelte'
+  import SettingsSection from './SettingsSection.svelte'
+  import SettingRow from './SettingRow.svelte'
+  import SettingToggle from './SettingToggle.svelte'
+  import SettingSlider from './SettingSlider.svelte'
+  import type { FontInfo } from './types'
+  import { Palette, TextInitial, LayoutDashboard, Eye, AppWindow, Plus, Trash2 } from '@lucide/svelte'
+  import ReaderSettingGroup from './ReaderSettingGroup.svelte'
+  import { Accordion } from 'bits-ui'
+  import SelectInput from './components/SelectInput.svelte'
+  import ColorPicker from './components/ColorPicker.svelte'
+  import ToggleInput from './components/ToggleInput.svelte'
+  import SliderInput from './components/SliderInput.svelte'
+  import Button from './components/Button.svelte'
+  import Dialog from './components/Dialog.svelte'
+  import NumberInput from './components/NumberInput.svelte'
 
-  let { compact = false, fonts = $bindable([]), onRestyle, onReload, onPopupResize }: {
-    compact?: boolean;
-    fonts?: FontInfo[];
-    onRestyle?: () => void;
-    onReload?: () => void;
-    onPopupResize?: () => void;
-  } = $props();
+  let {
+    compact = false,
+    fonts = $bindable([]),
+    onRestyle,
+    onReload,
+    onPopupResize
+  }: {
+    compact?: boolean
+    fonts?: FontInfo[]
+    onRestyle?: () => void
+    onReload?: () => void
+    onPopupResize?: () => void
+  } = $props()
 
-  const screenWidth = screen.width;
-  const screenHeight = screen.height;
-  const minWidth = 200 + ((screenWidth - 200) % 50);
-  const minHeight = 200 + ((screenHeight - 200) % 50);
+  const screenWidth = screen.width
+  const screenHeight = screen.height
+  const minWidth = 200 + ((screenWidth - 200) % 50)
+  const minHeight = 200 + ((screenHeight - 200) % 50)
 
-  let tab = $state<"Layout" | "Display" | "Popup">("Layout");
   const progressCounts = $derived<ProgressCount[]>(
-    readerConfig.continuousMode ? ["Off", "Characters"] : ["Off", "Characters", "Pages"],
-  );
+    readerConfig.continuousMode ? ['Off', 'Characters'] : ['Off', 'Characters', 'Pages']
+  )
 
   function save(update?: () => void) {
-    saveReaderConfig();
-    update?.();
+    saveReaderConfig()
+    update?.()
   }
 
   function restyleLive() {
-    save(readerConfig.continuousMode ? undefined : onRestyle);
+    save(readerConfig.continuousMode ? undefined : onRestyle)
   }
 
   function restyleReleased() {
-    if (readerConfig.continuousMode) onRestyle?.();
+    if (readerConfig.continuousMode) onRestyle?.()
   }
 
   async function refreshFonts() {
-    fonts = await invoke("list_fonts");
+    fonts = await invoke('list_fonts')
   }
 
-  refreshFonts();
+  refreshFonts()
 
-  const fontWeights = $derived(invoke<Record<string, string>>("font_weights", {
-    name: readerConfig.selectedFont,
-    fileName: readerConfig.selectedFontFile,
-  }));
+  const fontWeights = $derived(
+    invoke<Record<string, string>>('font_weights', {
+      name: readerConfig.selectedFont,
+      fileName: readerConfig.selectedFontFile
+    })
+  )
 
   function regularWeight(weights: number[]) {
-    return weights.find((weight) => weight >= 400 && weight <= 500)
-      ?? weights.findLast((weight) => weight < 400)
-      ?? weights[0];
+    return (
+      weights.find(weight => weight >= 400 && weight <= 500) ?? weights.findLast(weight => weight < 400) ?? weights[0]
+    )
   }
 
   function pickFont(name: string) {
-    if (readerConfig.selectedFont === name) return;
-    readerConfig.selectedFont = name;
-    readerConfig.selectedFontFile = fonts.find((font) => font.name === name)?.fileName ?? "";
-    save(onReload);
+    if (readerConfig.selectedFont === name) return
+    readerConfig.selectedFont = name
+    readerConfig.selectedFontFile = fonts.find(font => font.name === name)?.fileName ?? ''
+    save(onReload)
   }
 
   async function importFont() {
     const path = await open({
-      filters: [{ name: "Font", extensions: ["ttf", "otf", "ttc", "woff", "woff2"] }],
-    });
-    if (!path) return;
-    await invoke("import_fonts", { paths: [path] });
-    await refreshFonts();
+      filters: [{ name: 'Font', extensions: ['ttf', 'otf', 'ttc', 'woff', 'woff2'] }]
+    })
+    if (!path) return
+    await invoke('import_fonts', { paths: [path] })
+    await refreshFonts()
   }
 
   async function deleteSelectedFont() {
-    if (!(await ask(`Delete "${readerConfig.selectedFont}"?`, { kind: "warning" }))) return;
-    await invoke("delete_font", { fileName: readerConfig.selectedFontFile });
-    readerConfig.selectedFont = defaultFonts[0];
-    readerConfig.selectedFontFile = "";
-    saveReaderConfig();
-    await refreshFonts();
+    if (!(await ask(`Delete "${readerConfig.selectedFont}"?`, { kind: 'warning' }))) return
+    await invoke('delete_font', { fileName: readerConfig.selectedFontFile })
+    readerConfig.selectedFont = defaultFonts[0]
+    readerConfig.selectedFontFile = ''
+    saveReaderConfig()
+    await refreshFonts()
   }
 
-  const customTheme = $derived(readerConfig.customThemes[readerConfig.customTheme]);
-  let themeDialog = $state<HTMLDialogElement>();
-  let themeName = $state("");
+  const customTheme = $derived(readerConfig.customThemes[readerConfig.customTheme])
+  let themeDialogOpen = $state(false)
+  let themeName = $state('')
 
   function openThemeDialog() {
-    themeName = `Theme ${readerConfig.customThemes.length + 1}`;
-    themeDialog?.showModal();
+    themeName = `Theme ${readerConfig.customThemes.length + 1}`
+    themeDialogOpen = true
   }
 
-  function createTheme() {
-    readerConfig.customThemes.push({ ...customTheme, name: themeName.trim() });
-    readerConfig.customTheme = readerConfig.customThemes.length - 1;
-    saveReaderConfig();
+  function createTheme(event: SubmitEvent) {
+    event.preventDefault()
+
+    readerConfig.customThemes.push({
+      ...customTheme,
+      name: themeName.trim()
+    })
+
+    readerConfig.customTheme = readerConfig.customThemes.length - 1
+    saveReaderConfig()
+
+    themeDialogOpen = false
   }
 
   function deleteCustomTheme() {
-    readerConfig.customThemes.splice(readerConfig.customTheme, 1);
-    readerConfig.customTheme = Math.min(readerConfig.customTheme, readerConfig.customThemes.length - 1);
-    saveReaderConfig();
+    readerConfig.customThemes.splice(readerConfig.customTheme, 1)
+    readerConfig.customTheme = Math.min(readerConfig.customTheme, readerConfig.customThemes.length - 1)
+    saveReaderConfig()
   }
+
+  const fontOptions = $derived(
+    [...new Set([...defaultFonts, ...fonts.map(font => font.name)])].map(name => ({
+      label: name,
+      value: name
+    }))
+  )
+
+  const thems = [
+    { value: 'System', label: 'System' },
+    { value: 'Light', label: 'Light' },
+    { value: 'Dark', label: 'Dark' },
+    { value: 'Sepia', label: 'Sepia' },
+    { value: 'Custom', label: 'Custom' }
+  ] as const
 </script>
 
 {#snippet themePicker()}
-  <div class="join w-full">
-    {#each ["System", "Light", "Dark", "Sepia", "Custom"] as const as theme (theme)}
-      <button
-        class="btn join-item btn-sm flex-1 px-0 {readerConfig.theme === theme ? 'btn-active' : ''}"
-        onclick={() => {
-          readerConfig.theme = theme;
-          saveReaderConfig();
-        }}
-      >
-        {theme}
-      </button>
-    {/each}
-  </div>
+  {#if compact}
+    <SelectInput
+      label="Theme"
+      options={thems}
+      value={readerConfig.theme}
+      onValueChange={theme => {
+        readerConfig.theme = theme
+        saveReaderConfig()
+      }}
+    />
+  {:else}
+    <ToggleInput
+      equalWidth
+      aria-label="Theme"
+      sliderColor="primary"
+      options={thems}
+      value={readerConfig.theme}
+      onValueChange={theme => {
+        readerConfig.theme = theme
+        saveReaderConfig()
+      }}
+    />
+  {/if}
 {/snippet}
 
 {#snippet themeOptions()}
-  {#if readerConfig.theme === "System"}
+  {#if readerConfig.theme === 'System'}
     <SettingToggle
       label="Use Sepia as Light Theme"
       {compact}
@@ -132,7 +179,7 @@
       onchange={saveReaderConfig}
     />
   {/if}
-  {#if readerConfig.theme === "Sepia"}
+  {#if readerConfig.theme === 'Sepia'}
     <SettingToggle
       label="Invert in System Dark Theme"
       {compact}
@@ -140,57 +187,69 @@
       onchange={saveReaderConfig}
     />
   {/if}
-  {#if readerConfig.theme === "Custom"}
+  {#if readerConfig.theme === 'Custom'}
     <SettingRow label="Theme" {compact}>
-      <div class="flex items-center gap-2">
-        <select
-          class="select select-sm w-36"
-          value={readerConfig.customTheme}
-          onchange={(e) => {
-            readerConfig.customTheme = Number(e.currentTarget.value);
-            saveReaderConfig();
+      <div class="flex gap-1">
+        <SelectInput
+          label={compact ? 'Preset' : undefined}
+          options={readerConfig.customThemes.map((theme, index) => ({
+            label: theme.name,
+            value: String(index)
+          }))}
+          value={String(readerConfig.customTheme)}
+          onValueChange={value => {
+            readerConfig.customTheme = Number(value)
+            saveReaderConfig()
           }}
+        />
+        <Button
+          variant="ghost"
+          class="size-8 shrink-0 bg-muted hover:bg-muted-foreground/20!"
+          tip="New Theme"
+          tipSide="bottom"
+          aria-label="New Theme"
+          onclick={openThemeDialog}
         >
-          {#each readerConfig.customThemes as theme, index (index)}
-            <option value={index}>{theme.name}</option>
-          {/each}
-        </select>
-        <button class="btn btn-sm btn-square" onclick={openThemeDialog}>
           <Plus class="size-4" />
-        </button>
-        <button
-          class="btn btn-ghost btn-sm btn-square text-base-content/60 hover:text-error"
-          disabled={readerConfig.customThemes.length === 1}
+        </Button>
+        <Button
+          variant="ghost"
+          class="size-8 shrink-0 bg-muted hover:text-destructive!"
+          tip="Delete Theme"
+          tipSide="bottom"
+          aria-label="Delete Theme"
+          disabled={readerConfig.customThemes.length <= 1}
           onclick={deleteCustomTheme}
         >
           <Trash2 class="size-4" />
-        </button>
+        </Button>
       </div>
     </SettingRow>
     <SettingRow label="Interface" {compact}>
-      <div class="join">
-        {#each ["System", "Light", "Dark"] as const as theme (theme)}
-          <button
-            class="btn join-item btn-sm {customTheme.uiTheme === theme ? 'btn-active' : ''}"
-            onclick={() => {
-              customTheme.uiTheme = theme;
-              saveReaderConfig();
-            }}
-          >
-            {theme}
-          </button>
-        {/each}
-      </div>
+      <ToggleInput
+        label={compact ? 'Interface' : undefined}
+        equalWidth={compact ? false : true}
+        value={customTheme.uiTheme}
+        options={[
+          { label: 'System', value: 'System' },
+          { label: 'Light', value: 'Light' },
+          { label: 'Dark', value: 'Dark' }
+        ]}
+        onValueChange={theme => {
+          customTheme.uiTheme = theme
+          saveReaderConfig()
+        }}
+      />
     </SettingRow>
-    {#each [["Background Color", "backgroundColor"], ["Text Color", "textColor"], ["Info Color", "infoColor"]] as const as [label, key] (key)}
+
+    {#each [['Background Color', 'backgroundColor'], ['Text Color', 'textColor'], ['Info Color', 'infoColor']] as const as [label, key] (key)}
       <SettingRow {label} {compact}>
-        <input
-          type="color"
-          class="size-5 cursor-pointer appearance-none rounded-full bg-transparent p-0 ring-1 ring-base-content/30 ring-offset-2 ring-offset-base-100 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0"
-          value={customTheme[key]}
-          oninput={(e) => {
-            customTheme[key] = e.currentTarget.value;
-            saveReaderConfig();
+        <ColorPicker
+          label={compact ? label : undefined}
+          color={customTheme[key]}
+          onColorChange={color => {
+            customTheme[key] = color
+            saveReaderConfig()
           }}
         />
       </SettingRow>
@@ -199,86 +258,87 @@
 {/snippet}
 
 {#snippet text()}
-  <SettingRow label={compact ? "Orientation" : "Text Orientation"} {compact}>
-    <div class="join">
-      {#each [["縦", true], ["横", false]] as const as [label, vertical] (label)}
-        <button
-          class="btn join-item btn-sm {readerConfig.verticalWriting === vertical ? 'btn-active' : ''}"
-          onclick={() => {
-            if (readerConfig.verticalWriting === vertical) return;
-            readerConfig.verticalWriting = vertical;
-            save(onReload);
-          }}
-        >
-          {label}
-        </button>
-      {/each}
-    </div>
+  <SettingRow label={compact ? 'Orientation' : 'Text Orientation'} {compact}>
+    <ToggleInput
+      label={compact ? 'Orientation' : undefined}
+      sliderColor={compact ? 'muted' : 'primary'}
+      options={[
+        { label: '縦', value: 'vertical' },
+        { label: '横', value: 'horizontal' }
+      ]}
+      value={readerConfig.verticalWriting ? 'vertical' : 'horizontal'}
+      onValueChange={value => {
+        readerConfig.verticalWriting = value === 'vertical'
+        save(onReload)
+      }}
+    />
   </SettingRow>
   <SettingRow label="Font" {compact}>
-    <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
-      {#if !compact && readerConfig.selectedFontFile}
-        <button class="btn btn-ghost btn-sm btn-square text-base-content/60 hover:text-error" onclick={deleteSelectedFont}>
-          <Trash2 class="size-4" />
-        </button>
-      {/if}
-      <div class="relative min-w-0 {compact ? 'w-48' : 'w-56'}">
-        <select
-          class="select select-sm w-full text-transparent [&>option]:text-base-content"
-          value={readerConfig.selectedFont}
-          onchange={(e) => pickFont(e.currentTarget.value)}
-        >
-          {#each defaultFonts as font (font)}
-            <option value={font}>{font}</option>
-          {/each}
-          {#each fonts as font (font.fileName)}
-            <option value={font.name}>{font.name}</option>
-          {/each}
-        </select>
-        <span class="pointer-events-none absolute inset-y-0 right-3 left-3 truncate text-xs leading-8">{readerConfig.selectedFont}</span>
-      </div>
-      <button class="btn btn-sm btn-square shrink-0" onclick={importFont}>
+    <div class="flex gap-1">
+      <SelectInput
+        label={compact ? 'Font' : undefined}
+        class=""
+        options={fontOptions}
+        value={readerConfig.selectedFont}
+        onValueChange={pickFont}
+      />
+      <Button
+        class="size-8 shrink-0 bg-muted! text-muted-foreground! hover:bg-muted-foreground-glass!"
+        type="button"
+        onclick={importFont}
+      >
         <Plus class="size-4" />
-      </button>
+      </Button>
     </div>
   </SettingRow>
   {#await fontWeights then faces}
     {@const weights = Object.keys(faces).map(Number)}
     {#if weights.length > 1}
       <SettingRow label="Weight" {compact}>
-        <select
-          class="select select-sm w-36"
-          value={readerConfig.fontWeights[readerConfig.selectedFont] ?? regularWeight(weights)}
-          onchange={(e) => {
-            readerConfig.fontWeights[readerConfig.selectedFont] = Number(e.currentTarget.value);
-            save(onReload);
+        <SelectInput
+          label={compact ? 'Weight' : undefined}
+          options={weights.map(weight => ({
+            label: faces[weight],
+            value: String(weight)
+          }))}
+          value={String(readerConfig.fontWeights[readerConfig.selectedFont] ?? regularWeight(weights))}
+          onValueChange={value => {
+            readerConfig.fontWeights[readerConfig.selectedFont] = Number(value)
+            save(onReload)
           }}
-        >
-          {#each weights as weight (weight)}
-            <option value={weight}>{faces[weight]}</option>
-          {/each}
-        </select>
+        />
       </SettingRow>
     {/if}
   {/await}
-  <SettingStepper
-    label="Font Size"
-    {compact}
-    bind:value={readerConfig.fontSize}
-    min={16}
-    max={40}
-    onchange={() => save(onRestyle)}
-  />
+
+  <SettingRow label="Font Size" {compact}>
+    <NumberInput
+      label={compact ? 'Font Size' : undefined}
+      min={16}
+      max={40}
+      step={1}
+      value={readerConfig.fontSize}
+      formatValue={value => `${value}px`}
+      onValueChange={value => {
+        readerConfig.fontSize = value
+        save(onRestyle)
+      }}
+    />
+  </SettingRow>
+
   <SettingRow label="Hide Furigana" {compact}>
-    <select
-      class="select select-sm w-36"
-      bind:value={readerConfig.furiganaMode}
-      onchange={() => save(onReload)}
-    >
-      {#each ["Off", "Dimmed", "Toggle", "Hidden"] as const as mode (mode)}
-        <option value={mode}>{mode}</option>
-      {/each}
-    </select>
+    <SelectInput
+      label={compact ? 'Hide Furigana' : undefined}
+      options={(['Off', 'Dimmed', 'Toggle', 'Hidden'] as const).map(mode => ({
+        label: mode,
+        value: mode
+      }))}
+      value={readerConfig.furiganaMode}
+      onValueChange={value => {
+        readerConfig.furiganaMode = value
+        save(onReload)
+      }}
+    />
   </SettingRow>
 {/snippet}
 
@@ -294,12 +354,13 @@
       label="Max Sentences per Page"
       {compact}
       bind:value={readerConfig.maxSentencesPerPage}
-      display={readerConfig.maxSentencesPerPage === 0 ? "Off" : `${readerConfig.maxSentencesPerPage}`}
+      formatValue={value => (value === 0 ? 'Off' : String(value))}
       min={0}
       max={5}
       step={1}
       onchange={() => save(onReload)}
     />
+
     {#if readerConfig.maxSentencesPerPage > 0}
       <SettingToggle
         label="Split up Dialogue"
@@ -314,18 +375,13 @@
       bind:checked={readerConfig.paragraphCenterText}
       onchange={() => save(onRestyle)}
     />
-    <SettingToggle
-      label="Animation"
-      {compact}
-      bind:checked={readerConfig.textAnimation}
-      onchange={saveReaderConfig}
-    />
+    <SettingToggle label="Animation" {compact} bind:checked={readerConfig.textAnimation} onchange={saveReaderConfig} />
     {#if readerConfig.textAnimation}
       <SettingSlider
         label="Text Speed"
         {compact}
         bind:value={readerConfig.textSpeed}
-        display={`${readerConfig.textSpeed}/s`}
+        formatValue={value => `${value}/s`}
         min={25}
         max={100}
         step={5}
@@ -336,12 +392,6 @@
       label="Click to Advance"
       {compact}
       bind:checked={readerConfig.clickToAdvance}
-      onchange={saveReaderConfig}
-    />
-    <SettingToggle
-      label="Hide Bookmark"
-      {compact}
-      bind:checked={readerConfig.paragraphHideBookmark}
       onchange={saveReaderConfig}
     />
   {/if}
@@ -374,54 +424,77 @@
 
 {#snippet continuous()}
   <SettingRow label="Mode" {compact}>
-    <div class="join">
-      {#each [["Paginated", false], ["Continuous", true]] as const as [label, value] (label)}
-        <button
-          class="btn join-item btn-sm {readerConfig.continuousMode === value ? 'btn-active' : ''}"
-          onclick={() => {
-            if (readerConfig.continuousMode === value) return;
-            readerConfig.continuousMode = value;
-            if (value) readerConfig.paragraphMode = false;
-            save(onReload);
-          }}
-        >
-          {label}
-        </button>
-      {/each}
-    </div>
+    <ToggleInput
+      label={compact ? 'Mode' : undefined}
+      sliderColor={compact ? 'muted' : 'primary'}
+      options={[
+        { label: 'Paginated', value: 'paginated' },
+        { label: 'Continuous', value: 'continuous' }
+      ]}
+      value={readerConfig.continuousMode ? 'continuous' : 'paginated'}
+      onValueChange={value => {
+        const continuous = value === 'continuous'
+        readerConfig.continuousMode = continuous
+        if (continuous) readerConfig.paragraphMode = false
+        save(onReload)
+      }}
+    />
   </SettingRow>
 {/snippet}
 
 {#snippet layoutSize()}
-  <SettingStepper
-    label="Horizontal Padding"
-    {compact}
-    bind:value={readerConfig.horizontalPadding}
-    suffix="%"
-    min={0}
-    max={50}
-    onchange={() => save(onRestyle)}
-  />
-  <SettingStepper
-    label="Vertical Padding"
-    {compact}
-    bind:value={readerConfig.verticalPadding}
-    suffix="%"
-    min={0}
-    max={50}
-    onchange={() => save(onRestyle)}
-  />
+  {#if compact}
+    <SliderInput
+      label="Horizontal Padding"
+      bind:value={readerConfig.horizontalPadding}
+      min={0}
+      max={50}
+      step={1}
+      formatValue={value => `${value}%`}
+      onValueChange={() => save(onRestyle)}
+    />
+    <SliderInput
+      label="Vertical Padding"
+      bind:value={readerConfig.verticalPadding}
+      min={0}
+      max={50}
+      step={1}
+      formatValue={value => `${value}%`}
+      onValueChange={() => save(onRestyle)}
+    />
+  {:else}
+    <SettingRow label="Horizontal Padding" {compact}>
+      <NumberInput
+        label={compact ? 'Horizontal Padding' : undefined}
+        min={0}
+        max={50}
+        bind:value={readerConfig.horizontalPadding}
+        formatValue={value => `${value}%`}
+        onValueChange={() => save(onRestyle)}
+      />
+    </SettingRow>
+    <SettingRow label="Vertical Padding" {compact}>
+      <NumberInput
+        label={compact ? 'Vertical Padding' : undefined}
+        min={0}
+        max={50}
+        bind:value={readerConfig.verticalPadding}
+        formatValue={value => `${value}%`}
+        onValueChange={() => save(onRestyle)}
+      />
+    </SettingRow>
+  {/if}
   <SettingSlider
     label="Max Width"
     {compact}
     value={readerConfig.maxWidth || screenWidth}
-    display={`${readerConfig.maxWidth || screenWidth}px`}
+    formatValue={value => `${value}px`}
     min={minWidth}
     max={screenWidth}
     step={50}
-    onchange={(value) => {
-      readerConfig.maxWidth = value >= screenWidth ? 0 : value;
-      restyleLive();
+    onchange={value => {
+      readerConfig.maxWidth = value >= screenWidth ? 0 : value
+      restyleLive()
     }}
     onrelease={restyleReleased}
   />
@@ -429,13 +502,13 @@
     label="Max Height"
     {compact}
     value={readerConfig.maxHeight || screenHeight}
-    display={`${readerConfig.maxHeight || screenHeight}px`}
+    formatValue={value => `${value}px`}
     min={minHeight}
     max={screenHeight}
     step={50}
-    onchange={(value) => {
-      readerConfig.maxHeight = value >= screenHeight ? 0 : value;
-      restyleLive();
+    onchange={value => {
+      readerConfig.maxHeight = value >= screenHeight ? 0 : value
+      restyleLive()
     }}
     onrelease={restyleReleased}
   />
@@ -456,12 +529,7 @@
     bind:checked={readerConfig.justifyText}
     onchange={() => save(onRestyle)}
   />
-  <SettingToggle
-    label="Blur Images"
-    {compact}
-    bind:checked={readerConfig.blurImages}
-    onchange={() => save(onReload)}
-  />
+  <SettingToggle label="Blur Images" {compact} bind:checked={readerConfig.blurImages} onchange={() => save(onReload)} />
   <SettingToggle
     label="Advanced"
     {compact}
@@ -475,7 +543,7 @@
     label="Line Height"
     {compact}
     bind:value={readerConfig.lineHeight}
-    display={readerConfig.lineHeight.toFixed(2)}
+    formatValue={value => value.toFixed(2)}
     min={1}
     max={2.5}
     step={0.05}
@@ -486,7 +554,7 @@
     label="Character Spacing"
     {compact}
     bind:value={readerConfig.characterSpacing}
-    display={`${readerConfig.characterSpacing}%`}
+    formatValue={value => `${value}%`}
     min={-10}
     max={10}
     step={1}
@@ -497,7 +565,7 @@
     label="Paragraph Spacing"
     {compact}
     bind:value={readerConfig.paragraphSpacing}
-    display={`${readerConfig.paragraphSpacing.toFixed(1)}em`}
+    formatValue={value => `${value.toFixed(1)}em`}
     min={0}
     max={3}
     step={0.1}
@@ -507,33 +575,26 @@
 {/snippet}
 
 {#snippet progress()}
-  <SettingToggle
-    label="Show Progress"
-    {compact}
-    bind:checked={readerConfig.showProgress}
-    onchange={saveReaderConfig}
-  />
+  <SettingToggle label="Show Progress" {compact} bind:checked={readerConfig.showProgress} onchange={saveReaderConfig} />
   <SettingToggle
     label="Show Chapter Progress"
     {compact}
     bind:checked={readerConfig.showChapterProgress}
     onchange={saveReaderConfig}
   />
+
   {#if readerConfig.showProgress || readerConfig.showChapterProgress || (readerConfig.spreadLayout && readerConfig.spreadTopProgress)}
     <SettingRow label="Count" {compact}>
-      <div class="join">
-        {#each progressCounts as count (count)}
-          <button
-            class="btn join-item btn-sm {readerConfig.progressCount === count ? 'btn-active' : ''}"
-            onclick={() => {
-              readerConfig.progressCount = count;
-              saveReaderConfig();
-            }}
-          >
-            {count}
-          </button>
-        {/each}
-      </div>
+      <ToggleInput
+        sliderColor={compact ? 'muted' : 'primary'}
+        label={compact ? 'Count' : undefined}
+        options={progressCounts.map(count => ({
+          label: count,
+          value: count
+        }))}
+        bind:value={readerConfig.progressCount}
+        onValueChange={() => saveReaderConfig()}
+      />
     </SettingRow>
   {/if}
   {#if readerConfig.showProgress || readerConfig.showChapterProgress}
@@ -581,6 +642,7 @@
     label="Width"
     {compact}
     bind:value={readerConfig.popupWidth}
+    formatValue={value => `${value}px`}
     min={100}
     max={1000}
     step={10}
@@ -590,6 +652,7 @@
     label="Height"
     {compact}
     bind:value={readerConfig.popupHeight}
+    formatValue={value => `${value}px`}
     min={100}
     max={1000}
     step={10}
@@ -599,7 +662,7 @@
     label="Scale"
     {compact}
     bind:value={readerConfig.popupScale}
-    display={readerConfig.popupScale.toFixed(2)}
+    formatValue={value => value.toFixed(2)}
     min={0.8}
     max={1.5}
     step={0.05}
@@ -623,41 +686,38 @@
 {/snippet}
 
 {#if compact}
-  {@render themePicker()}
-  {#if readerConfig.theme !== "Light" && readerConfig.theme !== "Dark"}
-    <SettingGroup>{@render themeOptions()}</SettingGroup>
-  {/if}
-  <SettingGroup>{@render text()}</SettingGroup>
-  <div class="join mt-1 w-full">
-    {#each ["Layout", "Display", "Popup"] as const as name (name)}
-      <button class="btn join-item btn-sm flex-1 {tab === name ? 'btn-active' : ''}" onclick={() => (tab = name)}>
-        {name}
-      </button>
-    {/each}
-  </div>
-  {#if tab === "Layout"}
-    <SettingGroup>
+  <Accordion.Root type="multiple" class="flex flex-col">
+    <ReaderSettingGroup value="theme" label="Theme" icon={Palette}>
+      {@render themePicker()}
+      {#if readerConfig.theme !== 'Light' && readerConfig.theme !== 'Dark'}
+        {@render themeOptions()}
+      {/if}
+    </ReaderSettingGroup>
+    <ReaderSettingGroup value="text" label="Text" icon={TextInitial}>
+      {@render text()}
+    </ReaderSettingGroup>
+    <ReaderSettingGroup value="layout" label="Layout" icon={LayoutDashboard}>
       {@render continuous()}
       {#if !readerConfig.continuousMode}
         {@render paragraph()}
+        {@render spread()}
       {/if}
-    </SettingGroup>
-    {#if !readerConfig.continuousMode}
-      <SettingGroup>{@render spread()}</SettingGroup>
-    {/if}
-    <SettingGroup>{@render layoutSize()}</SettingGroup>
-    <SettingGroup>{@render layoutToggles()}</SettingGroup>
-    {#if readerConfig.layoutAdvanced}
-      <SettingGroup>{@render layoutAdvanced()}</SettingGroup>
-    {/if}
-  {:else if tab === "Display"}
-    <SettingGroup>{@render fullscreen()}</SettingGroup>
-    <SettingGroup>{@render progress()}</SettingGroup>
-    <SettingGroup>{@render display()}</SettingGroup>
-  {:else}
-    <SettingGroup>{@render popupSliders()}</SettingGroup>
-    <SettingGroup>{@render popupToggles()}</SettingGroup>
-  {/if}
+      {@render layoutSize()}
+      {@render layoutToggles()}
+      {#if readerConfig.layoutAdvanced}
+        {@render layoutAdvanced()}
+      {/if}
+    </ReaderSettingGroup>
+    <ReaderSettingGroup value="display" label="Display" icon={Eye}>
+      {@render fullscreen()}
+      {@render progress()}
+      {@render display()}
+    </ReaderSettingGroup>
+    <ReaderSettingGroup value="popup" label="Popup" icon={AppWindow}>
+      {@render popupSliders()}
+      {@render popupToggles()}
+    </ReaderSettingGroup>
+  </Accordion.Root>
 {:else}
   <SettingsSection title="Theme">
     {@render themePicker()}
@@ -684,30 +744,26 @@
   <SettingsSection title="Popup">{@render popupSliders()}{@render popupToggles()}</SettingsSection>
 {/if}
 
-<div hidden>
-  <dialog
-    class="modal"
-    bind:this={themeDialog}
-    {@attach (node) => {
-      document.body.append(node);
-      return () => node.remove();
-    }}
-  >
-    <form method="dialog" class="modal-box" onsubmit={createTheme}>
-      <h3 class="mb-4 text-base font-semibold">New Theme</h3>
-      <input
-        class="input w-full"
-        placeholder="Theme name"
-        bind:value={themeName}
-        required
-      />
-      <div class="modal-action">
-        <button type="button" class="btn btn-sm" onclick={() => themeDialog?.close()}>Cancel</button>
-        <button class="btn btn-neutral btn-sm">Create</button>
-      </div>
-    </form>
-    <form method="dialog" class="modal-backdrop">
-      <button>close</button>
-    </form>
-  </dialog>
-</div>
+<Dialog bind:open={themeDialogOpen} class="max-w-85 p-4 sm:max-w-85!" showCloseButton={false}>
+  {#snippet title({ props })}
+    <span {...props} class="mb-2 block text-center">New Theme</span>
+  {/snippet}
+
+  <form onsubmit={createTheme}>
+    <input
+      class="h-9 w-full rounded-xl border px-3"
+      placeholder="Theme name"
+      aria-label="Theme name"
+      bind:value={themeName}
+      required
+    />
+
+    <div class="mt-3 flex gap-2">
+      <Button type="button" variant="outline" class="h-8 flex-1" onclick={() => (themeDialogOpen = false)}>
+        Cancel
+      </Button>
+
+      <Button type="submit" class="h-8 flex-1">Create</Button>
+    </div>
+  </form>
+</Dialog>

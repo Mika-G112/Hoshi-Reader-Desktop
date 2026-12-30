@@ -1,8 +1,8 @@
 <script lang="ts" generics="T">
-  import { DropdownMenu, type DropdownMenuGroupProps } from 'bits-ui'
+  import { DropdownMenu } from 'bits-ui'
   import type { Snippet } from 'svelte'
 
-  type Props<T> = DropdownMenuGroupProps & {
+  type Props<T> = DropdownMenu.GroupProps & {
     items?: T[]
     item?: Snippet<[T]>
   }
@@ -13,9 +13,7 @@
 <DropdownMenu.Group {...rest}>
   {#if items}
     {#each items as value}
-      <DropdownMenu.Item>
-        {@render item?.(value)}
-      </DropdownMenu.Item>
+      {@render item?.(value)}
     {/each}
   {/if}
   {@render children?.()}

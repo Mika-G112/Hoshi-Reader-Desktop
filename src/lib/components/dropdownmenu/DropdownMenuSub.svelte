@@ -1,15 +1,8 @@
 <script lang="ts">
-  import { DropdownMenu, type DropdownMenuSubProps } from 'bits-ui'
-  import type { Snippet } from 'svelte'
+  import { DropdownMenu } from 'bits-ui'
 
-  type Props = DropdownMenuSubProps & {
-    trigger?: Snippet<
-      [
-        {
-          props: Record<string, unknown>
-        }
-      ]
-    >
+  type Props = DropdownMenu.SubProps & {
+    trigger?: NonNullable<DropdownMenu.SubTriggerProps['child']>
     class?: string
   }
 
@@ -18,11 +11,7 @@
 
 <DropdownMenu.Sub {...rest}>
   {#if trigger}
-    <DropdownMenu.SubTrigger>
-      {#snippet child({ props })}
-        {@render trigger({ props })}
-      {/snippet}
-    </DropdownMenu.SubTrigger>
+    <DropdownMenu.SubTrigger openDelay={400} child={trigger} />
   {/if}
   <DropdownMenu.Portal>
     <DropdownMenu.SubContent

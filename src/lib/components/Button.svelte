@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Button, type ButtonRootProps } from 'bits-ui'
+  import { Button, mergeProps, type ButtonRootProps } from 'bits-ui'
+  import Tooltip from './Tooltip.svelte'
 
   type Variant = 'default' | 'outline' | 'glass' | 'ghost' | 'ghost-primary' | 'destructive'
 
@@ -7,9 +8,13 @@
     variant = 'default',
     children,
     class: className,
+    tip,
+    tipSide,
     ...rest
   }: ButtonRootProps & {
     variant?: Variant
+    tip?: string
+    tipSide?: 'top' | 'right' | 'bottom' | 'left'
   } = $props()
 
   const variants: Record<Variant, string> = {
@@ -23,15 +28,27 @@
   }
 </script>
 
-<Button.Root
-  {...rest}
-  class={[
-    'inline-flex items-center justify-center rounded-xl select-none',
-    'transition-colors duration-200 ease-linear outline-none',
-    'disabled:pointer-events-none disabled:opacity-50',
-    variants[variant],
-    className
-  ]}
->
-  {@render children?.()}
-</Button.Root>
+{#snippet button(props: Record<string, unknown> = {})}
+  <Button.Root
+    {...mergeProps(rest, props)}
+    class={[
+      'inline-flex items-center justify-center rounded-xl select-none',
+      'transition-colors duration-200 ease-linear outline-none',
+      'disabled:pointer-events-none disabled:opacity-50',
+      variants[variant],
+      className
+    ]}
+  >
+    {@render children?.()}
+  </Button.Root>
+{/snippet}
+
+{#if tip}
+  <Tooltip {tip} side={tipSide}>
+    {#snippet trigger({ props })}
+      {@render button(props)}
+    {/snippet}
+  </Tooltip>
+{:else}
+  {@render button()}
+{/if}

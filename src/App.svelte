@@ -5,29 +5,31 @@
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import {
-    ALargeSmall,
-    ArrowDown,
-    ArrowDownUp,
-    ArrowUp,
-    Check,
-    ChevronRight,
+    BadgeCheck,
+    BookA,
     ChevronUp,
-    Clock,
+    CloudSync,
+    DatabaseBackup,
     Eye,
-    GripVertical,
-    Hourglass,
-    LayoutGrid,
+    Headphones,
+    House,
+    Inbox,
+    Info,
+    Keyboard,
     Library,
-    List,
+    LibraryBig,
+    MessageCircle,
+    Palette,
     Pencil,
-    Percent,
     Plus,
     SlidersHorizontal,
+    Star,
     Trash2,
-    UserPen,
     UserRound,
+    Volume2,
     type LucideIcon
   } from '@lucide/svelte'
+  import BooksSettingsMenu from './lib/BooksSettingsMenu.svelte'
   import { chromeOverride, chromeTheme } from './lib/theme.svelte'
   import Bookshelf from './lib/Bookshelf.svelte'
   import DictionarySearch from './lib/DictionarySearch.svelte'
@@ -42,16 +44,7 @@
   import ChangelogDialog from './lib/ChangelogDialog.svelte'
   import UpdateDialog from './lib/UpdateDialog.svelte'
   import AttachDialog from './lib/AttachDialog.svelte'
-  import type {
-    AppView,
-    BookMetadata,
-    BookDocument,
-    BookInfo,
-    Bookmark,
-    ShelfSource,
-    TocItem,
-    SortOption
-  } from './lib/types'
+  import type { AppView, BookMetadata, BookDocument, BookInfo, Bookmark, ShelfSource, TocItem } from './lib/types'
   import { autoUpdateDictionaries, setHachidori } from './lib/dictConfig.svelte'
   import {
     authors,
@@ -63,23 +56,16 @@
     shelves
   } from './lib/shelves.svelte'
   import { series } from './lib/series'
-  import { loadSeries, renameSeries, seriesSort, seriesStore, setSeriesSort } from './lib/seriesStore.svelte'
-  import { shellConfig, saveShellConfig } from './lib/shellConfig.svelte'
+  import { loadSeries, renameSeries, seriesStore } from './lib/seriesStore.svelte'
+  import { shellConfig } from './lib/shellConfig.svelte'
   import { configureSync, network } from './lib/syncConfig.svelte'
   import { setPresence } from './lib/discordPresence'
   import Button from './lib/components/Button.svelte'
-  import { ContextMenu, ContextMenuGroup } from './lib/components/contextmenu'
+  import { ContextMenu, ContextMenuGroup, ContextMenuItem } from './lib/components/contextmenu'
   import Dialog from './lib/components/Dialog.svelte'
-  import {
-    DropdownMenu,
-    DropdownMenuSub,
-    DropdownMenuRadioGroup,
-    DropdownMenuCheckboxGroup
-  } from './lib/components/dropdownmenu'
-  import MojiIcon from './lib/MojiIcon.svelte'
-  import { ToggleGroup } from './lib/components/toggle'
-  import { bookSort, reverseBookSort, setBookSort, sortOption } from './lib/bookSort.svelte'
   import WindowsTitlebar from './lib/WindowsTitlebar.svelte'
+  import { Tooltip } from 'bits-ui'
+  import logo from '../src-tauri/icons/icon.png'
 
   type OpenedBook = {
     id: string
@@ -99,40 +85,36 @@
   let current = $state<OpenedBook | null>(null)
   let view = $state<AppView>('books')
   let source = $state<ShelfSource>({ kind: 'home' })
-  let settingsTab = $state<SettingsTab>('dictionaries')
-  let manageShelves = $state<ReturnType<typeof ManageShelves>>()
-  let sourceOpen = $state(true)
+  let activeMenuSource = $state<ShelfSource | null>(null)
 
-  const sortFields = [
-    ['Recent', Clock],
-    ['Title', ALargeSmall],
-    ['Author', UserPen],
-    ['Progress', Percent],
-    ['Time Read', Hourglass],
-    ['Characters', MojiIcon],
-    ['Custom', GripVertical]
-  ] as const
-
-  const showFields = [
-    ['Progress Bar', 'bookshelfShowProgressBar'],
-    ['Percentage', 'bookshelfShowPercentage'],
-    ['Characters', 'bookshelfShowCharacters'],
-    ['Title', 'bookshelfShowTitle'],
-    ['Author', 'bookshelfShowAuthor']
-  ] as const
-
-  const shelfName = $derived(source.kind === 'shelf' ? source.name : null)
-  const seriesKey = $derived(source.kind === 'series' ? source.key : null)
-  const canCustom = $derived(shelfName !== null || seriesKey !== null)
-  const option = $derived(seriesKey !== null ? seriesSort(seriesKey).option : sortOption(shelfName))
-  const reversed = $derived(seriesKey !== null ? seriesSort(seriesKey).reversed : bookSort.reversed)
-  const SortIcon = $derived(sortFields.find(([label]) => label === option)?.[1] ?? ArrowDownUp)
-
-  function sortBy(next: SortOption) {
-    if (seriesKey !== null) setSeriesSort(seriesKey, next)
-    else if (option === next && next !== 'Custom') reverseBookSort()
-    else setBookSort(next, shelfName)
+  function isMenuOpen(target: ShelfSource) {
+    return activeMenuSource !== null && sameSource(activeMenuSource, target)
   }
+
+  function showMenu(target: ShelfSource, open: boolean) {
+    if (open) {
+      activeMenuSource = target
+    } else if (isMenuOpen(target)) {
+      activeMenuSource = null
+    }
+  }
+
+  let settingsTab = $state<SettingsTab>('dictionaries')
+  const settingsIcons: Record<SettingsTab, LucideIcon> = {
+    appearance: Palette,
+    dictionaries: BookA,
+    anki: Star,
+    audio: Volume2,
+    syncing: CloudSync,
+    input: Keyboard,
+    sasayaki: Headphones,
+    presence: MessageCircle,
+    backup: DatabaseBackup,
+    about: Info
+  }
+  const sourceRowClass = 'item-hover-transition flex h-8 w-full items-center rounded-lg px-2 py-1 hover:bg-muted'
+  let manageShelves = $state<ReturnType<typeof ManageShelves>>()
+  let sourceOpen = $state(false)
 
   const hasSource = $derived(view === 'books' || view === 'settings')
   const bookSeries = $derived(shellConfig.showSeries ? series(books, seriesStore.names) : [])
@@ -339,82 +321,33 @@
   autoUpdateDictionaries()
 </script>
 
-{#snippet sourceRow({ target, label, count }: { target: ShelfSource; label: string; count?: number })}
-  <li
-    class={[
-      'item-hover-transition flex h-8 w-full items-center rounded-lg px-2 py-1 hover:bg-muted',
-      sameSource(source, target) && 'bg-muted'
-    ]}
-  >
-    <button class="flex w-full items-center" onclick={() => (source = target)}>
-      <span class="truncate text-sm">{label}</span>
-      {#if count}
-        <span
-          class="ml-auto min-h-4 min-w-4 shrink-0 rounded-full bg-muted px-1 text-xs leading-4 text-muted-foreground tabular-nums"
-        >
-          {count}
-        </span>
-      {/if}
-    </button>
-  </li>
-{/snippet}
-
-{#snippet secondarySourceRow({
+{#snippet sourceRow({
   target,
   label,
   count,
+  icon,
+  variant = 'primary',
   menuItems
 }: {
   target: ShelfSource
   label: string
   count?: number
+  icon?: LucideIcon
+  variant?: 'primary' | 'secondary'
   menuItems?: { text: string; action: () => void; icon?: LucideIcon }[]
 })}
-  {#if menuItems}
-    <ContextMenu>
-      {#snippet trigger({ props })}
-        <li
-          class={[
-            'item-hover-transition flex h-8 w-full items-center rounded-lg px-2 py-1 hover:bg-muted',
-            sameSource(source, target) && 'bg-muted'
-          ]}
-          {...props}
-        >
-          <button class="flex w-full items-center" onclick={() => (source = target)}>
-            <span class="mr-2 h-6 w-1 shrink-0 rounded-xl bg-primary"></span>
-            <span class="truncate text-sm">{label}</span>
-            {#if count}
-              <span
-                class="ml-auto min-h-4 min-w-4 shrink-0 rounded-full bg-muted px-1 text-xs leading-4 text-muted-foreground tabular-nums"
-              >
-                {count}
-              </span>
-            {/if}
-          </button>
-        </li>
-      {/snippet}
-      <ContextMenuGroup class="flex flex-col gap-px" items={menuItems}>
-        {#snippet item({ text, action, icon })}
-          <Button class="h-7 w-full justify-start px-2 text-sm" variant="glass" onclick={action}>
-            {#if icon}
-              {@const Icon = icon}
-              <Icon class="mr-2 size-4" />
-            {/if}
-            {text}
-          </Button>
-        {/snippet}
-      </ContextMenuGroup>
-    </ContextMenu>
-  {:else}
-    <li
-      class={[
-        'item-hover-transition flex h-8 w-full items-center rounded-lg px-2 py-1 hover:bg-muted',
-        sameSource(source, target) && 'bg-muted'
-      ]}
-    >
+  {#snippet row(props: Record<string, unknown> = {})}
+    <li {...props} class={[sourceRowClass, sameSource(source, target) && 'bg-muted']}>
       <button class="flex w-full items-center" onclick={() => (source = target)}>
-        <span class="mr-2 h-6 w-1 shrink-0 rounded-xl bg-primary"></span>
+        {#if icon}
+          {@const Icon = icon}
+          <Icon class="mr-1 size-4 shrink-0" />
+        {:else if variant === 'secondary'}
+          <span class="mr-2 h-6 w-1 shrink-0 rounded-xl bg-primary"></span>
+        {/if}
+
         <span class="truncate text-sm">{label}</span>
+
         {#if count}
           <span
             class="ml-auto min-h-4 min-w-4 shrink-0 rounded-full bg-muted px-1 text-xs leading-4 text-muted-foreground tabular-nums"
@@ -424,360 +357,284 @@
         {/if}
       </button>
     </li>
+  {/snippet}
+
+  {#if menuItems}
+    <ContextMenu bind:open={() => isMenuOpen(target), open => showMenu(target, open)}>
+      {#snippet trigger({ props })}
+        {@render row(props)}
+      {/snippet}
+      <ContextMenuGroup class="flex flex-col gap-px" items={menuItems}>
+        {#snippet item({ text, action, icon })}
+          <ContextMenuItem onSelect={action}>
+            {#if icon}
+              {@const Icon = icon}
+              <Icon class="mr-2 size-4" />
+            {/if}
+            {text}
+          </ContextMenuItem>
+        {/snippet}
+      </ContextMenuGroup>
+    </ContextMenu>
+  {:else}
+    {@render row()}
   {/if}
 {/snippet}
 
-{#if current}
-  <Reader
-    {...current}
-    onClose={() => {
-      current = null
-      loadShelves()
-      refresh()
-    }}
-  />
-{:else}
-  <div class="flex h-full">
-    <Rail
-      {view}
-      onImport={importBook}
-      onNavigate={v => (view = v)}
-      open={sourceOpen}
-      onOpenChange={() => (sourceOpen = !sourceOpen)}
+<Tooltip.Provider delayDuration={1000} ignoreNonKeyboardFocus>
+  {#if current}
+    <Reader
+      {...current}
+      onClose={() => {
+        current = null
+        loadShelves()
+        refresh()
+      }}
     />
+  {:else}
+    <div class="flex h-dvh">
+      <Rail
+        class={[(!sourceOpen || ['dictionary', 'statistics', 'search'].includes(view)) && 'border-r']}
+        {view}
+        onImport={importBook}
+        onNavigate={v => (view = v)}
+        open={sourceOpen}
+      />
 
-    {#if hasSource && sourceOpen}
-      <SourceList onClose={() => (sourceOpen = false)}>
-        {#if view === 'books'}
-          <div class="mb-2 flex px-2">
-            <h2 class="font-medium">Books</h2>
-          </div>
-          <ul class="flex w-full flex-col gap-0.5 px-1">
-            {@render sourceRow({
-              target: { kind: 'home' },
-              label: 'Home'
-            })}
-            {@render sourceRow({
-              target: { kind: 'all' },
-              label: 'All Books',
-              count: books.length
-            })}
-            {#if completedCount > 0}
-              {@render sourceRow({
-                target: { kind: 'completed' },
-                label: 'Completed',
-                count: completedCount
-              })}
-            {/if}
-            {#if bookShelves.length > 0}
-              {@render sourceRow({
-                target: { kind: 'unshelved' },
-                label: 'Unshelved',
-                count: unshelvedCount
-              })}
-            {/if}
-            <li
-              class="group flex h-8 items-center border-t pl-1 text-xs font-medium tracking-wider text-muted-foreground uppercase"
-            >
-              <span>Shelves</span>
-              <div class="ml-auto flex">
-                <ManageShelves
-                  bind:this={manageShelves}
-                  onRename={(name, newName) => {
-                    if (sameSource(source, { kind: 'shelf', name })) source = { kind: 'shelf', name: newName }
-                  }}
-                />
+      {#if hasSource}
+        <SourceList bind:open={sourceOpen} onscrollcapture={() => (activeMenuSource = null)}>
+          {#snippet header()}
+            <div class="mb-2 flex shrink-0 px-2">
+              <h2 class="font-medium">{view === 'books' ? 'Books' : 'Settings'}</h2>
+            </div>
+            {#if view === 'books'}
+              <div class="shrink-0 pb-0.5">
+                <ul class="flex w-full flex-col gap-0.5 px-1">
+                  {@render sourceRow({
+                    target: { kind: 'home' },
+                    label: 'Home',
+                    icon: House
+                  })}
+                  {@render sourceRow({
+                    target: { kind: 'all' },
+                    label: 'All Books',
+                    count: books.length,
+                    icon: LibraryBig
+                  })}
+                  {#if completedCount > 0}
+                    {@render sourceRow({
+                      target: { kind: 'completed' },
+                      label: 'Completed',
+                      count: completedCount,
+                      icon: BadgeCheck
+                    })}
+                  {/if}
+                  {#if bookShelves.length > 0}
+                    {@render sourceRow({
+                      target: { kind: 'unshelved' },
+                      label: 'Unshelved',
+                      count: unshelvedCount,
+                      icon: Inbox
+                    })}
+                  {/if}
+                  <li
+                    class="group flex h-8 items-center border-t pl-1 text-xs font-medium tracking-wider text-muted-foreground uppercase"
+                  >
+                    <span>Shelves</span>
+                    <div class="ml-auto flex">
+                      <ManageShelves
+                        bind:this={manageShelves}
+                        onRename={(name, newName) => {
+                          if (sameSource(source, { kind: 'shelf', name })) source = { kind: 'shelf', name: newName }
+                        }}
+                      />
 
-                <Button variant="ghost" class="size-6" onclick={() => manageShelves?.openAddShelf()}>
-                  <Plus class="size-4" />
-                </Button>
+                      <Button variant="ghost" class="size-6" onclick={() => manageShelves?.openAddShelf()}>
+                        <Plus class="size-4" />
+                      </Button>
+                    </div>
+                  </li>
+                </ul>
               </div>
-            </li>
-            {#each visibleShelves as shelf (shelf.name)}
-              {@render secondarySourceRow({
-                target: { kind: 'shelf', name: shelf.name },
-                label: shelf.name,
-                count: shelf.count,
-                menuItems: [
-                  {
-                    text: 'Rename',
-                    action: () => manageShelves?.openRename(shelf.name),
-                    icon: Pencil
-                  },
-                  {
-                    text: 'Hide',
-                    action: () => manageShelves?.setHidden(shelf.name, true),
-                    icon: Eye
-                  },
-                  {
-                    text: 'Delete',
-                    action: () => manageShelves?.openRemove(shelf.name),
-                    icon: Trash2
-                  }
-                ]
-              })}
-            {/each}
-
-            {#if bookSeries.length > 0}
-              <li
-                class="flex items-center gap-1 px-1 py-1 text-[10px] font-medium tracking-wider text-muted-foreground uppercase"
-              >
-                <Library class="size-4" />
-                Series
-              </li>
-              {#each bookSeries as group (group.key)}
-                {@render secondarySourceRow({
-                  target: { kind: 'series', name: group.name, key: group.key },
-                  label: group.name,
-                  count: group.books.length,
+            {/if}
+          {/snippet}
+          {#if view === 'books'}
+            <ul class="flex w-full flex-col gap-0.5 px-1">
+              {#each visibleShelves as shelf (shelf.name)}
+                {@render sourceRow({
+                  variant: 'secondary',
+                  target: { kind: 'shelf', name: shelf.name },
+                  label: shelf.name,
+                  count: shelf.count,
                   menuItems: [
                     {
-                      text: 'Rename Series',
-                      action: () => {
-                        renameSeriesKey = group.key
-                        renameSeriesText = group.name
-                        renameSeriesDialogOpen = true
-                      },
+                      text: 'Rename',
+                      action: () => manageShelves?.openRename(shelf.name),
                       icon: Pencil
+                    },
+                    {
+                      text: 'Hide',
+                      action: () => manageShelves?.setHidden(shelf.name, true),
+                      icon: Eye
+                    },
+                    {
+                      text: 'Delete',
+                      action: () => manageShelves?.openRemove(shelf.name),
+                      icon: Trash2
                     }
                   ]
                 })}
               {/each}
-            {/if}
-            {#if bookAuthors.length > 0}
-              <li
-                class="flex items-center gap-1 px-1 py-1 text-[10px] font-medium tracking-wider text-muted-foreground uppercase"
-              >
-                <UserRound class="size-4" />
-                Authors
-              </li>
-              {#each bookAuthors as author (author.name)}
-                {@render secondarySourceRow({
-                  target: { kind: 'author', name: author.name },
-                  label: author.name,
-                  count: author.count
-                })}
-              {/each}
-            {/if}
-          </ul>
-        {:else}
-          <ul class="w-full gap-0.5 p-2">
-            {#each settingsTabs as [id, label] (id)}
-              <li>
-                <button class={settingsTab === id ? 'menu-active' : ''} onclick={() => (settingsTab = id)}>
-                  {label}
-                </button>
-              </li>
-            {/each}
-          </ul>
-        {/if}
 
-        {#snippet footer(width)}
-          {#if view === 'books'}
-            <DropdownMenu {width} class="min-w-50">
-              {#snippet trigger({ props })}
-                <Button variant="ghost" class="h-8 w-full gap-2 px-2" {...props}>
-                  <SlidersHorizontal class="size-4 shrink-0" />
-                  <span class="truncate text-sm">Library Settings</span>
-                  <ChevronUp class="ml-auto size-4" />
-                </Button>
-              {/snippet}
-              <div class="mb-2 border-b pb-1">
-                <div class="mb-1 px-2 text-xs text-muted-foreground">Sorting</div>
-                <DropdownMenuSub class="w-40">
-                  {#snippet trigger({ props })}
-                    <Button {...props} class="h-7 w-full justify-start px-2 text-sm" variant="glass">
-                      <SortIcon class="mr-2 size-4" />
-                      {option}
-                      <ChevronRight class="ml-auto size-4" />
-                    </Button>
-                  {/snippet}
-                  <DropdownMenuRadioGroup
-                    value={option}
-                    onValueChange={next => sortBy(next as SortOption)}
-                    items={sortFields
-                      .filter(([label]) => label !== 'Custom' || canCustom)
-                      .map(([label, icon]) => ({ label, icon }))}
-                  >
-                    {#snippet item({ icon, label }, checked)}
-                      <Button class="h-7 w-full justify-start px-2 text-sm select-none" variant="glass">
-                        {#if icon}
-                          {@const Icon = icon}
-                          <Icon class="mr-2 size-4" />
-                        {/if}
-                        {label}
-                        {#if checked}
-                          {#if label === 'Custom'}
-                            <Check class="ml-auto size-4" />
-                          {:else if (label === 'Title' || label === 'Author') !== reversed}
-                            <ArrowUp class="ml-auto size-4" />
-                          {:else}
-                            <ArrowDown class="ml-auto size-4" />
-                          {/if}
-                        {/if}
-                      </Button>
-                    {/snippet}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuSub>
-              </div>
-              <div class="mb-2 border-b pb-1">
-                <div class="mb-1 px-2 text-xs text-muted-foreground">Layout</div>
-                <div class="">
-                  <ToggleGroup
-                    items={[
-                      {
-                        label: 'Grid',
-                        icon: LayoutGrid
-                      },
-                      {
-                        label: 'List',
-                        icon: List
-                      }
-                    ]}
-                    bind:value={
-                      () => shellConfig.bookshelfLayout,
-                      value => {
-                        if (value !== 'Grid' && value !== 'List') return
-                        shellConfig.bookshelfLayout = value
-                        saveShellConfig()
-                      }
-                    }
-                  >
-                    {#snippet item(value)}
-                      <value.icon class="size-4 shrink-0" />
-                      {value.label}
-                    {/snippet}
-                  </ToggleGroup>
-                </div>
-              </div>
-              {#if shellConfig.bookshelfLayout === 'Grid'}
-                <div class="mb-2 border-b pb-1">
-                  <div class="mb-1 px-2 text-xs text-muted-foreground">Show</div>
-                  <DropdownMenuCheckboxGroup
-                    class="flex flex-col gap-0.5"
-                    items={showFields.map(([label]) => ({ label }))}
-                    value={showFields.filter(([, key]) => shellConfig[key]).map(([label]) => label)}
-                    onValueChange={value => {
-                      for (const [label, key] of showFields) {
-                        shellConfig[key] = value.includes(label)
-                      }
-                      saveShellConfig()
-                    }}
-                  >
-                    {#snippet item({ label }, checked)}
-                      <Button class="h-7 w-full justify-start px-2 text-sm select-none" variant="glass">
-                        {label}
-                        {#if checked}
-                          <Check class="ml-auto size-4" />
-                        {/if}
-                      </Button>
-                    {/snippet}
-                  </DropdownMenuCheckboxGroup>
-                </div>
-              {/if}
-              <div>
-                <div class="mb-1 px-2 text-xs text-muted-foreground">Covers</div>
-                <ToggleGroup
-                  items={[
-                    {
-                      label: 'Show'
-                    },
-                    {
-                      label: 'Blur'
-                    },
-                    {
-                      label: 'Hide'
-                    }
-                  ]}
-                  bind:value={
-                    () => shellConfig.bookshelfCoverMode,
-                    value => {
-                      if (value !== 'Show' && value !== 'Blur' && value !== 'Hide') return
-                      shellConfig.bookshelfCoverMode = value
-                      saveShellConfig()
-                    }
-                  }
+              {#if bookSeries.length > 0}
+                <li
+                  class="flex items-center gap-1 px-1 py-1 text-[10px] font-medium tracking-wider text-muted-foreground uppercase"
                 >
-                  {#snippet item(value)}
-                    {value.label}
-                  {/snippet}
-                </ToggleGroup>
-              </div>
-            </DropdownMenu>
+                  Series
+                </li>
+                {#each bookSeries as group (group.key)}
+                  {@render sourceRow({
+                    variant: 'secondary',
+                    target: { kind: 'series', name: group.name, key: group.key },
+                    icon: Library,
+                    label: group.name,
+                    count: group.books.length,
+                    menuItems: [
+                      {
+                        text: 'Rename Series',
+                        action: () => {
+                          renameSeriesKey = group.key
+                          renameSeriesText = group.name
+                          renameSeriesDialogOpen = true
+                        },
+                        icon: Pencil
+                      }
+                    ]
+                  })}
+                {/each}
+              {/if}
+              {#if bookAuthors.length > 0}
+                <li
+                  class="flex items-center gap-1 px-1 py-1 text-[10px] font-medium tracking-wider text-muted-foreground uppercase"
+                >
+                  Authors
+                </li>
+                {#each bookAuthors as author (author.name)}
+                  {@render sourceRow({
+                    variant: 'secondary',
+                    target: { kind: 'author', name: author.name },
+                    icon: UserRound,
+                    label: author.name,
+                    count: author.count
+                  })}
+                {/each}
+              {/if}
+            </ul>
+          {:else}
+            <ul class="flex w-full flex-col gap-0.5 px-1">
+              {#each settingsTabs as [id, label] (id)}
+                {@const Icon = settingsIcons[id]}
+                <li>
+                  <button
+                    class={[sourceRowClass, settingsTab === id && 'bg-muted']}
+                    aria-current={settingsTab === id ? 'page' : undefined}
+                    onclick={() => (settingsTab = id)}
+                  >
+                    <Icon class="mr-1 size-4 shrink-0" aria-hidden="true" />
+                    <span class="truncate text-sm">{label}</span>
+                  </button>
+                </li>
+              {/each}
+            </ul>
           {/if}
-        {/snippet}
-      </SourceList>
-    {/if}
 
-    <main class="relative min-w-0 flex-1">
-      {#if view === 'books'}
-        <Bookshelf
-          books={shelfBooks(books, source)}
-          library={books}
-          {source}
-          onImport={importBook}
-          onOpen={openBook}
-          onDelete={deleteBook}
-          onDeleteLocal={deleteLocalBook}
-          onRename={renameBook}
-          onEditAuthor={editBookAuthor}
-          onEditSeries={editBookSeries}
-          onReload={refresh}
-          onStatistics={() => (view = 'statistics')}
-        />
-      {:else if view === 'search'}
-        <Bookshelf
-          books={shelfBooks(books, source)}
-          library={books}
-          {source}
-          onImport={importBook}
-          onOpen={openBook}
-          onDelete={deleteBook}
-          onDeleteLocal={deleteLocalBook}
-          onRename={renameBook}
-          onEditAuthor={editBookAuthor}
-          onEditSeries={editBookSeries}
-          onReload={refresh}
-          onStatistics={() => (view = 'statistics')}
-        />
-      {:else if view === 'statistics'}
-        <Statistics />
-      {:else if view === 'settings'}
-        <Settings
-          tab={settingsTab}
-          onReload={async () => {
-            await loadShelves()
-            await refresh()
-            source = { kind: 'home' }
+          {#snippet footer(width)}
+            {#if view === 'books'}
+              <BooksSettingsMenu {source} {width}>
+                {#snippet trigger({ props })}
+                  <Button {...props} variant="ghost" class="h-8 w-full gap-2 px-2">
+                    <SlidersHorizontal class="size-4 shrink-0" />
+                    <span class="truncate text-sm">Books Settings</span>
+                    <ChevronUp class="ml-auto size-4" />
+                  </Button>
+                {/snippet}
+              </BooksSettingsMenu>
+            {/if}
+          {/snippet}
+        </SourceList>
+      {/if}
+
+      <main class="relative min-w-0 flex-1">
+        <WindowsTitlebar>
+          <div
+            class="item-hover m-2 flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground"
+            onclick={() => {
+              if (view === 'books' || view === 'settings') {
+                sourceOpen = !sourceOpen
+              }
+            }}
+          >
+            <h2 class="text-lg font-medium">
+              <img src={logo} class="size-10 object-cover" alt="" />
+            </h2>
+          </div>
+        </WindowsTitlebar>
+        {#if view === 'books' || view === 'search'}
+          {#key view}
+            <Bookshelf
+              books={view === 'search' ? books : shelfBooks(books, source)}
+              library={books}
+              source={view === 'search' ? { kind: 'search' } : source}
+              onImport={importBook}
+              onOpen={openBook}
+              onDelete={deleteBook}
+              onDeleteLocal={deleteLocalBook}
+              onRename={renameBook}
+              onEditAuthor={editBookAuthor}
+              onEditSeries={editBookSeries}
+              onReload={refresh}
+              onStatistics={() => (view = 'statistics')}
+            />
+          {/key}
+        {:else if view === 'statistics'}
+          <Statistics />
+        {:else if view === 'settings'}
+          <Settings
+            tab={settingsTab}
+            onReload={async () => {
+              await loadShelves()
+              await refresh()
+              source = { kind: 'home' }
+            }}
+          />
+        {/if}
+        <div class={['absolute inset-0', view === 'dictionary' ? '' : 'invisible']} inert={view !== 'dictionary'}>
+          <DictionarySearch active={view === 'dictionary'} />
+        </div>
+      </main>
+    </div>
+
+    <Dialog bind:open={renameSeriesDialogOpen} class="max-w-85 p-4 sm:max-w-85!" showCloseButton={false}>
+      {#snippet title({ props })}
+        <h3 {...props} class="mb-2 text-center text-base font-semibold">Rename Series</h3>
+      {/snippet}
+      <div>
+        <input
+          class="h-9 min-h-8 w-full rounded-xl border px-2"
+          placeholder="Shelf name"
+          bind:value={renameSeriesText}
+          onkeydown={e => {
+            if (e.key === 'Enter') saveSeriesName()
           }}
         />
-      {/if}
-      <div class="absolute inset-0 {view === 'dictionary' ? '' : 'invisible'}" inert={view !== 'dictionary'}>
-        <DictionarySearch active={view === 'dictionary'} />
+        <div class="mt-2 flex gap-2">
+          <Button variant="outline" class="h-7 w-1/2" onclick={() => (renameSeriesDialogOpen = false)}>Cancel</Button>
+          <Button class="h-7 w-1/2" onclick={saveSeriesName}>Save</Button>
+        </div>
       </div>
-    </main>
-  </div>
-
-  <Dialog bind:open={renameSeriesDialogOpen} class="max-w-85 p-4 sm:max-w-85!" showCloseButton={false}>
-    {#snippet title()}
-      <h3 class="mb-2 text-center">Rename Series</h3>
-    {/snippet}
-    <div>
-      <input
-        class="h-9 min-h-8 w-full rounded-xl border px-2"
-        placeholder="Shelf name"
-        bind:value={renameSeriesText}
-        onkeydown={e => {
-          if (e.key === 'Enter') saveSeriesName()
-        }}
-      />
-      <div class="mt-2 flex gap-2">
-        <Button variant="outline" class="h-7 w-1/2" onclick={() => (renameSeriesDialogOpen = false)}>Cancel</Button>
-        <Button class="h-7 w-1/2" onclick={saveSeriesName}>Save</Button>
-      </div>
-    </div>
-  </Dialog>
-{/if}
+    </Dialog>
+  {/if}
+</Tooltip.Provider>
 
 <ChangelogDialog />
 <UpdateDialog />

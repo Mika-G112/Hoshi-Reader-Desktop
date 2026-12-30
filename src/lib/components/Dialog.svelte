@@ -1,29 +1,24 @@
 <script lang="ts">
   import Button from './Button.svelte'
-
   import { X } from '@lucide/svelte'
-  import { Dialog, type DialogRootProps } from 'bits-ui'
-  import type { Snippet } from 'svelte'
+  import { Dialog } from 'bits-ui'
 
-  type Props = DialogRootProps & {
-    class?: string
-    showCloseButton?: boolean
-    closeOnOutside?: boolean
-    title?: Snippet
-    trigger?: Snippet<
-      [
-        {
-          props: Record<string, unknown>
-        }
-      ]
-    >
-  }
+  type Props = Dialog.RootProps &
+    Omit<Dialog.ContentProps, 'child' | 'children' | 'ref' | 'title'> & {
+      trigger?: NonNullable<Dialog.TriggerProps['child']>
+      title?: NonNullable<Dialog.TitleProps['child']>
+      disabled?: boolean
+      showOverlay?: boolean
+      showCloseButton?: boolean
+      closeOnOutside?: boolean
+    }
 
   let {
     open = $bindable(false),
     class: className,
     showCloseButton = true,
     closeOnOutside = true,
+    showOverlay = true,
     title,
     trigger,
     children
@@ -32,25 +27,28 @@
 
 <Dialog.Root bind:open>
   {#if trigger}
-    <Dialog.Trigger>
-      {#snippet child({ props })}
-        {@render trigger({ props })}
-      {/snippet}
-    </Dialog.Trigger>
+    <Dialog.Trigger child={trigger} />
   {/if}
   <Dialog.Portal>
-    <Dialog.Overlay class="fixed inset-0 isolate z-50 bg-black/20 dark:bg-black/40" />
+    {#if showOverlay}
+      <Dialog.Overlay class="fixed inset-0 isolate z-50 bg-black/20 dark:bg-black/40" />
+    {/if}
     <Dialog.Content
       interactOutsideBehavior={closeOnOutside ? 'close' : 'ignore'}
+      onInteractOutside={event => {
+        if (event.target instanceof Element && event.target.closest('[data-window-titlebar]')) {
+          event.preventDefault()
+        }
+      }}
       class={[
         'fixed top-1/2 left-1/2 z-50 w-[80vw] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-background text-sm text-foreground sm:max-w-lg',
         'data-[state=closed]:animate-popover-out data-[state=open]:animate-popover-in',
         className
       ]}
     >
-      <Dialog.Title class="text-base font-semibold">
-        {@render title?.()}
-      </Dialog.Title>
+      {#if title}
+        <Dialog.Title child={title} />
+      {/if}
       {#if showCloseButton}
         <Dialog.Close class="absolute top-2 right-2">
           <Button variant="ghost" class="size-6">

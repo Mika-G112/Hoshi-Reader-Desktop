@@ -1,16 +1,14 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
 
-  let {
-    label,
-    compact = false,
-    children
-  }: { label: string; compact?: boolean; children: Snippet } = $props()
+  let { label, compact = false, children }: { label: string; compact?: boolean; children: Snippet } = $props()
 </script>
 
-<div
-  class={['flex items-center justify-between h-8', compact ? 'gap-2' : 'gap-4']}
->
-  <span class="text-sm">{label}</span>
+{#if compact}
   {@render children()}
-</div>
+{:else}
+  <div class="flex h-8 items-center justify-between px-0.5">
+    <span class="text-sm">{label}</span>
+    {@render children()}
+  </div>
+{/if}

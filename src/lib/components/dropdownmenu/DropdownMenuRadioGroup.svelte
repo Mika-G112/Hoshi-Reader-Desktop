@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { LucideIcon } from '@lucide/svelte'
-  import { DropdownMenu, type DropdownMenuRadioGroupProps } from 'bits-ui'
+  import { DropdownMenu } from 'bits-ui'
   import type { Snippet, Component } from 'svelte'
 
   type Item = {
@@ -8,30 +8,19 @@
     label: string
   }
 
-  type Props = DropdownMenuRadioGroupProps & {
-    closeOnSelect?: boolean
+  type Props = DropdownMenu.RadioGroupProps & {
     items?: Item[]
-    item?: Snippet<[Item, boolean]>
-    groupLabel?: Snippet
+    item?: Snippet<[Item]>
   }
 
-  let { items, closeOnSelect = false, item, children, groupLabel, ...rest }: Props = $props()
+  let { items, item, children, ...rest }: Props = $props()
 </script>
 
 <DropdownMenu.RadioGroup {...rest}>
-  {#if groupLabel}
-    <DropdownMenu.GroupHeading>
-      {@render groupLabel()}
-    </DropdownMenu.GroupHeading>
-  {/if}
   {@render children?.()}
   {#if item}
     {#each items as value}
-      <DropdownMenu.RadioItem value={value.label} {closeOnSelect}>
-        {#snippet children({ checked })}
-          {@render item(value, checked)}
-        {/snippet}
-      </DropdownMenu.RadioItem>
+      {@render item(value)}
     {/each}
   {/if}
 </DropdownMenu.RadioGroup>

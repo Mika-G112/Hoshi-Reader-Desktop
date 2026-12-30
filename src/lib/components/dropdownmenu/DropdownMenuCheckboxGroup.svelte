@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { LucideIcon } from '@lucide/svelte'
-  import { DropdownMenu, type DropdownMenuCheckboxGroupProps } from 'bits-ui'
+  import { DropdownMenu } from 'bits-ui'
   import type { Component, Snippet } from 'svelte'
 
   type Item = {
@@ -8,13 +8,12 @@
     label: string
   }
 
-  type Props = DropdownMenuCheckboxGroupProps & {
-    closeOnSelect?: boolean
+  type Props = DropdownMenu.CheckboxGroupProps & {
     items?: Item[]
-    item?: Snippet<[Item, boolean, boolean]>
+    item?: Snippet<[Item]>
   }
 
-  let { items, closeOnSelect = false, children, item, ...rest }: Props = $props()
+  let { items, children, item, ...rest }: Props = $props()
 </script>
 
 <DropdownMenu.CheckboxGroup {...rest}>
@@ -22,11 +21,7 @@
 
   {#if item}
     {#each items as value}
-      <DropdownMenu.CheckboxItem value={value.label} {closeOnSelect}>
-        {#snippet children({ checked, indeterminate })}
-          {@render item(value, checked, indeterminate)}
-        {/snippet}
-      </DropdownMenu.CheckboxItem>
+      {@render item(value)}
     {/each}
   {/if}
 </DropdownMenu.CheckboxGroup>

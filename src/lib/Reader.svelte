@@ -2,19 +2,17 @@
   import { tick, untrack } from 'svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { listen } from '@tauri-apps/api/event'
-  import { Menu } from '@tauri-apps/api/menu'
   import { getCurrentWindow } from '@tauri-apps/api/window'
-  import { message, open, save } from '@tauri-apps/plugin-dialog'
+  import { open } from '@tauri-apps/plugin-dialog'
   import {
-    ArrowLeft,
     ArrowRightToLine,
     AudioLines,
-    Bookmark as BookmarkIcon,
+    Bolt,
     Captions,
     ChartLine,
-    Check,
+    ChevronLeft,
+    ChevronRight,
     Copy,
-    Download,
     FastForward,
     Highlighter,
     Images,
@@ -28,19 +26,19 @@
     RotateCcw,
     RotateCw,
     Search,
+    Settings2,
     Timer,
     TimerOff,
     Undo2,
     Upload,
     Volume1,
     Volume2,
-    VolumeX,
-    X,
-    ZoomIn,
-    ZoomOut
+    VolumeX
   } from '@lucide/svelte'
   import Popup from './Popup.svelte'
-  import ZoomableImage from './ZoomableImage.svelte'
+  import WindowsTitlebar from './WindowsTitlebar.svelte'
+  import GalleryDialog from './GalleryDialog.svelte'
+  import StatsDialog from './StatsDialog.svelte'
   import BookSearch from './BookSearch.svelte'
   import HighlightList from './HighlightList.svelte'
   import { highlightColors, type BookHighlight } from './highlights'
@@ -49,8 +47,6 @@
   import { readerConfig } from './readerConfig.svelte'
   import Appearance from './Appearance.svelte'
   import SasayakiSettings from './SasayakiSettings.svelte'
-  import SettingGroup from './SettingGroup.svelte'
-  import SettingSlider from './SettingSlider.svelte'
   import { infoColor, readerBackground, readerTextColor, resolvedScheme } from './theme.svelte'
   import { sasayakiConfig } from './sasayakiConfig.svelte'
   import { SasayakiPlayer } from './sasayakiPlayer.svelte'
@@ -82,6 +78,14 @@
     SelectionRect,
     TocItem
   } from './types'
+  import Button from './components/Button.svelte'
+  import Slider from './components/Slider.svelte'
+  import SliderInput from './components/SliderInput.svelte'
+  import { Collapsible } from 'bits-ui'
+  import TypingLoading from './components/TypingLoading.svelte'
+  import Popover from './components/Popover.svelte'
+  import Tooltip from './components/Tooltip.svelte'
+  import { ContextMenu, ContextMenuItem, ContextMenuSub } from './components/contextmenu'
 
   let {
     id,
@@ -111,6 +115,8 @@
     onClose: () => void
   } = $props()
 
+  type ReaderPanel = 'Chapters' | 'Search' | 'Highlights' | 'Appearance' | 'Sasayaki'
+
   const syncKey = $derived(folder.normalize('NFC'))
   const vertical = $derived(readerConfig.verticalWriting)
   const continuous = $derived(readerConfig.continuousMode)
@@ -139,47 +145,86 @@
   let progress = $state((() => bookmark?.progress ?? 0)())
 
   let loading = $state(true)
+  let initialized = $state(false)
   let bookDeleted = false
   let applyingBookmark = false
   let fullscreen = $state(false)
-  let readerPanel = $state<'Chapters' | 'Search' | 'Highlights' | 'Appearance' | 'Sasayaki' | null>(null)
-  let leftPanel = $state<typeof readerPanel>(null)
-  let rightPanel = $state<typeof readerPanel>(null)
+
+  const readerPanels = [
+    { value: 'Chapters', icon: List },
+    { value: 'Appearance', icon: Settings2 },
+    { value: 'Search', icon: Search },
+    { value: 'Highlights', icon: Highlighter },
+    { value: 'Sasayaki', icon: AudioLines }
+  ] as const
+  let readerPanel = $state<ReaderPanel | null>(null)
+  const visibleReaderPanels = $derived(readerPanels.filter(({ value }) => value !== 'Sasayaki' || sasayaki))
+  let displayedPanel = $state<ReaderPanel | null>(null)
+  const leaving = $derived(displayedPanel !== null && displayedPanel !== readerPanel)
+
   let wasPaused = $state(false)
   let pressHeld = false
   let pressLookup: Promise<void> | null = null
-  let showBar = $state(false)
+  let showBar = $state(true)
+  let showSasayakiSettings = $state(false)
+  let rateOpen = $state(false)
+  let volumeOpen = $state(false)
 
-  let titleDownAt: { x: number; y: number } | null = null
-  let titleDragging = false
+  let contentHeight = $state(0)
+  let jumpPanel = $state<ReaderPanel | null>(null)
+  let jumpHeight = $derived(jumpPanel !== null && jumpPanel === readerPanel)
+  const panelHeights = {
+    Chapters: '90vh',
+    Search: '90vh',
+    Highlights: '90vh'
+  }
 
-  function onTitleBarPointerDown(e: PointerEvent) {
-    if (e.button !== 0) return
-    if (e.detail >= 2) {
-      titleDownAt = null
-      getCurrentWindow().toggleMaximize()
-      return
+  function measurePanel(root: HTMLDivElement) {
+    const panel = displayedPanel
+    if (panel !== 'Appearance' && panel !== 'Sasayaki') return
+    const node = root.querySelector<HTMLElement>(`[data-panel="${panel}"] > [data-measure]`)
+    if (!node) return
+
+    let previousHeight = node.offsetHeight
+    contentHeight = previousHeight
+    jumpPanel = null
+
+    const observer = new ResizeObserver(() => {
+      const height = node.offsetHeight
+      if (height === previousHeight) return
+      previousHeight = height
+      jumpPanel = panel
+      contentHeight = height
+    })
+
+    observer.observe(node, { box: 'border-box' })
+    return () => {
+      observer.disconnect()
+      jumpPanel = null
     }
-    titleDownAt = { x: e.clientX, y: e.clientY }
-    titleDragging = false
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   }
 
-  function onTitleBarPointerMove(e: PointerEvent) {
-    if (!titleDownAt || titleDragging) return
-    const dx = e.clientX - titleDownAt.x
-    const dy = e.clientY - titleDownAt.y
-    if (dx * dx + dy * dy > 16) {
-      titleDragging = true
-      getCurrentWindow().startDragging()
+  const menuVisible = $derived(initialized && (showBar || readerPanel !== null))
+
+  $effect(() => {
+    if (!menuVisible || !transportVisible) {
+      rateOpen = false
+      volumeOpen = false
     }
-  }
+  })
 
-  function onTitleBarPointerUp() {
-    if (titleDownAt && !titleDragging) showBar = !showBar
-    titleDownAt = null
-    titleDragging = false
-  }
+  const menuHeight = $derived.by(() => {
+    const panel = displayedPanel
+
+    if (!readerPanel || !panel) return '44px'
+    if (panel === 'Sasayaki' && !sasayaki) return '44px'
+    if (panel === 'Appearance' || panel === 'Sasayaki') {
+      return `min(${44.5 + contentHeight}px, calc(100vh - 2rem))`
+    }
+
+    return panelHeights[panel]
+  })
+
   let contentEl: HTMLDivElement
   let pendingFragment: string | null = null
   let frameWidth = $state(0)
@@ -241,10 +286,6 @@
 
   function spreadAt(spineIndex: number) {
     return spreadMode && (bookInfo.chapterInfo[spine[spineIndex]]?.chapterCount !== 0 || imagePages.has(spineIndex))
-  }
-
-  function effectivePadding(padding: number, max: number, size: number) {
-    return Math.max(padding, max ? 100 - (max / size) * 100 : 0)
   }
 
   function spreadInset(spread: boolean) {
@@ -314,7 +355,7 @@
         )
       : null)()
 
-  let matchDialog = $state<ReturnType<typeof MatchDialog>>()
+  let matchDialogOpen = $state(false)
 
   async function onMatched() {
     if (!sasayaki) return
@@ -501,7 +542,6 @@
     clozeOffset: number | null
   }
 
-  let marker = $state<{ x: number; y: number; inset: number } | null>(null)
   let lookupSeq = 0
   let popups = $state<PopupInstance[]>([])
   let popupViews = $state<Popup[]>([])
@@ -516,17 +556,6 @@
     fullscreen = !fullscreen
     getCurrentWindow().setFullscreen(fullscreen)
   }
-
-  $effect(() => {
-    const win = getCurrentWindow()
-    win.isFullscreen().then(f => (fullscreen = f))
-    const unlisten = win.onResized(async () => {
-      fullscreen = await win.isFullscreen()
-    })
-    return () => {
-      unlisten.then(f => f())
-    }
-  })
 
   function resumeAfterPopups() {
     if (popups.length || pressHeld) return
@@ -708,18 +737,8 @@
   }
 
   const chromeInset = 28
-  const windowButtonsRight = 78
-  const windowButtonsBottom = 28
   const chromeInsetX = 25
   const speedPresets = [0.75, 1, 1.25, 1.5, 1.75, 2]
-
-  const macChrome = $derived(isMac && !fullscreen)
-
-  function markerTop(inset: number) {
-    return topProgress
-      ? Math.min(chromeInset + frameHeight - inset + 2, 2 * chromeInset + frameHeight - 18)
-      : Math.max(2, chromeInset + inset - 18)
-  }
 
   const iframeStyle = $derived(
     frozen ? `left: ${frameInset}px; width: ${frozen.w}px; height: ${frozen.h}px` : frameStyle(frameInset)
@@ -806,6 +825,7 @@
     }
   })
 
+  let playbackPreview = $state<number | null>(null)
   const stats = (() =>
     new StatsTracker(
       folder,
@@ -817,85 +837,9 @@
     sasayakiConfig.enableSasayaki && sasayakiConfig.sasayakiShowControlBar && (sasayaki?.hasAudio ?? false)
   )
 
-  let statsDialog = $state<HTMLDialogElement>()
-  let galleryDialog = $state<HTMLDialogElement>()
-  let carouselEl = $state<HTMLDivElement>()
-  let thumbStripEl = $state<HTMLDivElement>()
-  const galleryImages = $derived(bookInfo.images ?? [])
-  let directImage = $state<string | null>(null)
-  const displayedImages = $derived(
-    directImage ? [directImage] : galleryImages.map(image => schemeUrl('book', `${id}/${encodeURI(image)}`))
-  )
-  let galleryIndex = $state(0)
-  let galleryViews = $state<ReturnType<typeof ZoomableImage>[]>([])
-  const galleryZoom = $derived(galleryViews[galleryIndex]?.getZoom() ?? 1)
-
-  let galleryCopied = $state(false)
-
-  async function copyGalleryImage() {
-    const index = Math.round(carouselEl!.scrollLeft / carouselEl!.clientWidth)
-    const png = fetch(displayedImages[index])
-      .then(response => response.blob())
-      .then(blob => createImageBitmap(blob))
-      .then(bitmap => {
-        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-        canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
-        return canvas.convertToBlob()
-      })
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
-      galleryCopied = true
-      setTimeout(() => (galleryCopied = false), 1500)
-    } catch (error) {
-      await message(String(error), { title: 'Error', kind: 'error' })
-    }
-  }
-
-  async function downloadGalleryImage() {
-    const index = Math.round(carouselEl!.scrollLeft / carouselEl!.clientWidth)
-    const image = new URL(displayedImages[index])
-    const destination = await save({ defaultPath: decodeURIComponent(image.pathname.split('/').pop()!) })
-    if (!destination) return
-    try {
-      await invoke('save_book_image', { path: image.pathname, destination })
-    } catch (error) {
-      await message(String(error), { title: 'Error', kind: 'error' })
-    }
-  }
-
-  function galleryScroll(dir: 1 | -1) {
-    if (!carouselEl?.clientWidth) return
-    const current = Math.round(carouselEl.scrollLeft / carouselEl.clientWidth)
-    galleryGoTo(current + dir)
-  }
-
-  function galleryGoTo(i: number) {
-    if (!carouselEl?.clientWidth || !displayedImages.length) return
-    const next = Math.max(0, Math.min(i, displayedImages.length - 1))
-    carouselEl.scrollTo({ left: next * carouselEl.clientWidth, behavior: 'instant' })
-    onCarouselScroll()
-  }
-
-  function onCarouselScroll() {
-    if (!carouselEl) return
-    const i = Math.round(carouselEl.scrollLeft / carouselEl.clientWidth)
-    if (i === galleryIndex) return
-    galleryIndex = i
-    thumbStripEl?.children[i]?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'nearest'
-    })
-  }
-
-  let lastGalleryWheel = 0
-  function onGalleryWheel(dx: number, dy: number) {
-    const now = performance.now()
-    if (now - lastGalleryWheel < 50) return
-    lastGalleryWheel = now
-    const delta = Math.abs(dx) > Math.abs(dy) ? dx : dy
-    if (!delta) return
-    galleryScroll(delta > 0 ? 1 : -1)
-  }
+  let statsDialogOpen = $state(false)
+  let galleryDialogOpen = $state(false)
+  let galleryImageUrl = $state<string>()
 
   stats.loadSessions()
   if (statsConfig.statisticsAutostartMode === 'On' && !(() => completed)()) stats.startTracking()
@@ -1121,14 +1065,6 @@
     trackingStoppedManually = !stats.isTracking
   }
 
-  function formatDuration(seconds: number): string {
-    const total = Math.round(seconds)
-    const h = Math.trunc(total / 3600)
-    const m = Math.trunc((total % 3600) / 60)
-    const s = total % 60
-    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-  }
-
   function formatHourMinute(seconds: number): string {
     const total = Math.round(seconds / 60)
     const h = Math.trunc(total / 60)
@@ -1267,10 +1203,6 @@
 
   let highlights = $state<BookHighlight[]>((() => savedHighlights)())
 
-  $effect(() => {
-    if (readerPanel === 'Highlights' && !highlights.length) readerPanel = null
-  })
-
   function chapterHighlights(chapterIndex = index) {
     const chapter = bookInfo.chapterInfo[spine[chapterIndex]]
     return chapter
@@ -1286,21 +1218,43 @@
     return invoke('save_highlights', { id, highlights: $state.snapshot(highlights) })
   }
 
-  async function showSelectionMenu(source: Window) {
-    const menu = await Menu.new({
-      items: [
-        { item: 'Copy' },
-        {
-          text: 'Highlight',
-          items: Object.keys(highlightColors).map(color => ({
-            text: color.charAt(0).toUpperCase() + color.slice(1),
-            action: () =>
-              source.postMessage({ hoshi: 'create-highlight', id: crypto.randomUUID().toUpperCase(), color }, '*')
-          }))
-        }
-      ]
-    })
-    await menu.popup()
+  let selectionMenuOpen = $state(false)
+  let selectionTrigger: HTMLDivElement
+  let selectionFrame: HTMLIFrameElement | undefined
+  let selectionText = $state('')
+
+  function showSelectionMenu(frame: HTMLIFrameElement, x: number, y: number, text: string) {
+    selectionFrame = frame
+    selectionText = text
+
+    const rect = frame.getBoundingClientRect()
+
+    selectionTrigger?.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        button: 2,
+        clientX: rect.left + x,
+        clientY: rect.top + y
+      })
+    )
+  }
+
+  async function copySelection() {
+    await navigator.clipboard.writeText(selectionText)
+  }
+
+  function highlightSelection(color: string) {
+    if (!selectionFrame || selectionFrame !== activeEl()) return
+
+    selectionFrame.contentWindow?.postMessage(
+      {
+        hoshi: 'create-highlight',
+        id: crypto.randomUUID().toUpperCase(),
+        color
+      },
+      '*'
+    )
   }
 
   function removeHighlight(highlight: BookHighlight) {
@@ -1360,38 +1314,78 @@
   let chapterList = $state<HTMLUListElement>()
   let bookSearch = $state<ReturnType<typeof BookSearch>>()!
 
-  async function openReaderPanel(panel: typeof readerPanel) {
+  function openReaderPanel(panel: ReaderPanel | null) {
     readerPanel = panel
     closePopups()
-    if (panel) {
-      if (panel === 'Appearance' || panel === 'Sasayaki') rightPanel = panel
-      else leftPanel = panel
-      jumpToOpen = false
-      jumpToInput = ''
-      jumpToInvalid = false
-      showBar = true
-      if (panel === 'Chapters') scrollToCurrentChapter()
-      if (panel === 'Search') {
-        await tick()
-        bookSearch.focus()
+
+    if (!panel) return
+
+    jumpToOpen = false
+    jumpToInput = ''
+    jumpToInvalid = false
+    showBar = true
+
+    if (!leaving) {
+      displayRequestedPanel()
+    }
+  }
+
+  async function displayRequestedPanel() {
+    const panel = readerPanel
+    displayedPanel = panel
+
+    if (panel === 'Chapters') {
+      await scrollToCurrentChapter()
+    }
+
+    if (panel === 'Search') {
+      await tick()
+      if (readerPanel === panel && displayedPanel === panel) {
+        bookSearch?.focus()
       }
     }
   }
 
-  async function scrollToCurrentChapter() {
-    await tick()
-    chapterList?.querySelector(`[data-chapter="${currentTocIndex}"]`)?.scrollIntoView({ block: 'center' })
+  function waitForExit(node: HTMLDivElement) {
+    if (!leaving || node.dataset.panel !== displayedPanel) return
+    let cancelled = false
+    const animations = node
+      .getAnimations()
+      .filter(
+        animation =>
+          animation instanceof CSSTransition &&
+          (animation.transitionProperty === 'opacity' || animation.transitionProperty === 'transform')
+      )
+    Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
+      if (!cancelled && leaving) {
+        displayRequestedPanel()
+      }
+    })
+    return () => {
+      cancelled = true
+    }
   }
 
-  async function openGalleryImage(url?: string) {
-    const i = url
-      ? galleryImages.findIndex(image => new URL(schemeUrl('book', `${id}/${encodeURI(image)}`)).href === url)
-      : galleryIndex
-    directImage = i < 0 ? url! : null
-    closePopups()
-    galleryDialog?.showModal()
+  function toggleReaderPanel(panel: ReaderPanel) {
+    openReaderPanel(readerPanel === panel ? null : panel)
+  }
+
+  async function scrollToCurrentChapter() {
     await tick()
-    galleryGoTo(Math.max(i, 0))
+    if (readerPanel !== 'Chapters') return
+
+    const item = chapterList?.querySelector<HTMLElement>(`[data-chapter="${currentTocIndex}"]`)
+    const body = item?.offsetParent
+
+    if (!item || !(body instanceof HTMLElement)) return
+
+    body.scrollTop = item.offsetTop - (body.clientHeight - item.offsetHeight) / 2
+  }
+
+  function openGalleryImage(url?: string) {
+    galleryImageUrl = url
+    closePopups()
+    galleryDialogOpen = true
   }
 
   function confirmJumpTo() {
@@ -1470,7 +1464,7 @@
   )
 
   function onReaderHotkey(key: string, repeat = false) {
-    if (document.querySelector('dialog[open]')) return
+    if (galleryDialogOpen || statsDialogOpen || matchDialogOpen || document.querySelector('dialog[open]')) return
     const dir = pageDirection(key)
     if (dir) {
       postTurn(dir)
@@ -1550,7 +1544,10 @@
         onReaderHotkey(m.key, m.repeat)
         break
       case 'selection-menu':
-        showSelectionMenu(e.source as Window)
+        const frame = frameEls.get(sourceKey)
+        if (frame) {
+          showSelectionMenu(frame, m.x, m.y, m.text)
+        }
         break
       case 'highlight-created': {
         const result = m.result
@@ -1614,6 +1611,7 @@
         break
       case 'positioned': {
         loading = false
+        initialized = true
         applyingBookmark = false
         if (pendingSearchHighlight) {
           const chapter = bookInfo.chapterInfo[spine[index]]
@@ -1639,9 +1637,6 @@
         }
         break
       }
-      case 'marker':
-        marker = { x: m.x, y: m.y, inset: m.inset }
-        break
       case 'page':
         currentPage = m.page
         break
@@ -1695,12 +1690,7 @@
   }
 
   function onWheel(e: WheelEvent) {
-    if (galleryDialog?.open) {
-      if (thumbStripEl?.contains(e.target as Node)) return
-      e.preventDefault()
-      onGalleryWheel(e.deltaX, e.deltaY)
-      return
-    }
+    if (galleryDialogOpen || statsDialogOpen) return
     const t = e.target as Node | null
     if (!(t && contentEl?.contains(t))) return
     e.preventDefault()
@@ -1708,15 +1698,15 @@
   }
 
   function handleEscape(): boolean {
-    if (galleryDialog?.open) {
-      galleryDialog.close()
+    if (galleryDialogOpen) {
+      galleryDialogOpen = false
       return true
     }
-    if (statsDialog?.open) {
-      statsDialog.close()
+    if (statsDialogOpen) {
+      statsDialogOpen = false
       return true
     }
-    if (document.querySelector('dialog[open]')) return false
+    if (matchDialogOpen || document.querySelector('dialog[open]')) return false
     if (popups.length) {
       closePopups(popups.length - 1)
       return true
@@ -1732,6 +1722,16 @@
   }
 
   function onKey(e: KeyboardEvent) {
+    if (selectionMenuOpen) {
+      if ((isMac ? e.metaKey : e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'c') {
+        e.preventDefault()
+        copySelection()
+        selectionMenuOpen = false
+      }
+      return
+    }
+    if (galleryDialogOpen || statsDialogOpen) return
+    if (matchDialogOpen || (e.target instanceof Element && e.target.closest('[role="dialog"]'))) return
     if (
       (isMac ? e.metaKey : e.ctrlKey) &&
       !e.altKey &&
@@ -1747,29 +1747,10 @@
       return
     }
     if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return
-    if (galleryDialog?.open) {
-      if (e.key === 'ArrowRight') {
-        e.preventDefault()
-        galleryScroll(1)
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault()
-        galleryScroll(-1)
-      } else if (e.key === '+' || e.key === '=') {
-        e.preventDefault()
-        galleryViews[galleryIndex]?.setZoom(galleryZoom * 1.25)
-      } else if (e.key === '-') {
-        e.preventDefault()
-        galleryViews[galleryIndex]?.setZoom(galleryZoom / 1.25)
-      } else if (e.key === '0') {
-        e.preventDefault()
-        galleryViews[galleryIndex]?.reset()
-      }
-      return
-    }
     if (!e.defaultPrevented && !e.isComposing && !document.querySelector('dialog[open]')) {
       const key = keyboardHotkey(e, frameHotkeys)
       const control = (e.target as HTMLElement).closest("button, a, [role='button'], summary")
-      const page = pageDirection(key) && !(e.target as HTMLElement).closest('aside')
+      const page = pageDirection(key) && !(e.target as HTMLElement).closest('[data-panel]')
       if ((page || readerShortcutKeys.includes(key)) && !(control && [' ', 'Enter', 'Tab'].includes(e.key))) {
         e.preventDefault()
         onReaderHotkey(key, e.repeat)
@@ -1885,137 +1866,12 @@
   invoke<FontInfo[]>('list_fonts').then(fonts => (importedFonts = fonts))
 </script>
 
-<div class="relative flex h-full flex-col select-none">
-  {#if macChrome}
-    <button
-      class="absolute inset-x-0 top-0 z-[2210] h-[2.0625rem] cursor-default"
-      onpointerdown={onTitleBarPointerDown}
-      onpointermove={onTitleBarPointerMove}
-      onpointerup={onTitleBarPointerUp}
-    ></button>
-  {/if}
-  <div class="pointer-events-none absolute inset-x-0 top-0 z-[2203]">
-    {#if !macChrome}
-      <button
-        class="pointer-events-auto absolute inset-x-0 top-0 h-6 cursor-default"
-        onclick={() => (showBar = !showBar)}
-      ></button>
-    {/if}
-    <header
-      style={macChrome ? 'padding-top: 2.0625rem' : ''}
-      inert={!showBar && !readerPanel}
-      class="border-base-300 relative flex items-center gap-3 border-b bg-base-100/80 px-4 py-2.5 backdrop-blur transition-all duration-300 {showBar ||
-      readerPanel
-        ? 'pointer-events-auto translate-y-0 opacity-100'
-        : 'pointer-events-none -translate-y-full opacity-0'}"
-    >
-      <div class="flex shrink-0 items-center gap-1">
-        <button class="btn btn-ghost btn-sm btn-square text-base-content/60" title="Bookshelf" onclick={onClose}>
-          <ArrowLeft class="size-4" />
-        </button>
+<WindowsTitlebar bind:fullscreen onTitleClick={() => (showBar = !showBar)} />
 
-        {#each [['Chapters', List], ['Search', Search], ['Highlights', Highlighter]] as const as [panel, Icon] (panel)}
-          {#if panel !== 'Highlights' || highlights.length}
-            <button
-              class="btn btn-ghost btn-sm btn-square {readerPanel === panel
-                ? 'btn-active text-primary'
-                : 'text-base-content/60'}"
-              onclick={() => openReaderPanel(readerPanel === panel ? null : panel)}
-              title={panel === 'Search' ? `Search (${isMac ? '⌘F' : 'Ctrl+F'})` : panel}
-            >
-              <Icon class="size-4" />
-            </button>
-          {/if}
-        {/each}
-
-        <button
-          class="btn btn-ghost btn-sm btn-square text-base-content/60"
-          title="Gallery"
-          onclick={() => openGalleryImage()}
-        >
-          <Images class="size-4" />
-        </button>
-      </div>
-
-      <div class="pointer-events-none absolute inset-x-0 flex items-center justify-center gap-2">
-        <div class="flex w-24 shrink-0 justify-end">
-          {#if backTarget !== null}
-            {#key backTarget}
-              <button
-                class="btn btn-ghost btn-sm text-base-content/60 pointer-events-auto gap-1 px-2 font-normal tabular-nums"
-                onclick={navigateBackwards}
-              >
-                <Undo2 class="size-4" />
-                {backTarget}
-              </button>
-            {/key}
-          {/if}
-        </div>
-        <span class="block max-w-[calc(100%-39rem)] truncate text-sm font-semibold">{title}</span>
-        <div class="flex w-24 shrink-0">
-          {#if forwardTarget !== null}
-            {#key forwardTarget}
-              <button
-                class="btn btn-ghost btn-sm text-base-content/60 pointer-events-auto gap-1 px-2 font-normal tabular-nums"
-                onclick={navigateForwards}
-              >
-                {forwardTarget}
-                <Redo2 class="size-4" />
-              </button>
-            {/key}
-          {/if}
-        </div>
-      </div>
-
-      <div class="ml-auto flex shrink-0 items-center gap-1">
-        <button
-          class="btn btn-ghost btn-sm btn-square text-base-content/60"
-          title="Statistics"
-          onclick={() => statsDialog?.showModal()}
-        >
-          <ChartLine class="size-4" />
-        </button>
-
-        {#if sasayaki}
-          <button
-            class="btn btn-ghost btn-sm btn-square {readerPanel === 'Sasayaki'
-              ? 'btn-active text-primary'
-              : 'text-base-content/60'}"
-            title="Sasayaki"
-            onclick={() => openReaderPanel(readerPanel === 'Sasayaki' ? null : 'Sasayaki')}
-          >
-            <AudioLines class="size-4" />
-          </button>
-        {/if}
-        <button
-          class="btn btn-ghost btn-sm btn-square {readerPanel === 'Appearance'
-            ? 'btn-active text-primary'
-            : 'text-base-content/60'}"
-          title="Appearance"
-          onclick={() => openReaderPanel(readerPanel === 'Appearance' ? null : 'Appearance')}
-        >
-          Aa
-        </button>
-
-        <button
-          class="btn btn-ghost btn-sm btn-square text-base-content/60"
-          title={fullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-          onclick={toggleFullscreen}
-        >
-          {#if fullscreen}
-            <Minimize class="size-4" />
-          {:else}
-            <Maximize class="size-4" />
-          {/if}
-        </button>
-      </div>
-    </header>
-  </div>
-
-  <div bind:this={contentEl} class="relative min-h-0 flex-1 overflow-hidden" style="background-color: {readerBg}">
+<div class="relative h-full w-full select-none">
+  <div bind:this={contentEl} class="relative h-full w-full overflow-hidden" style="background-color: {readerBg}">
     <div
-      class="absolute"
-      style="inset: {chromeInset}px {chromeInsetX}px"
+      class="absolute inset-0"
       role="presentation"
       onmouseenter={() => (frameHovered = true)}
       onmouseleave={() => (frameHovered = false)}
@@ -2044,696 +1900,766 @@
           class="absolute inset-x-0 top-0 border-0 transition-opacity duration-200"
         ></iframe>
       {/each}
-    </div>
-    {#if loading}
-      <div
-        class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
-        style="background-color: {readerBg}"
-      >
-        <span class="loading loading-dots loading-lg text-base-content/40"></span>
-      </div>
-    {/if}
-    <!-- {#if marker && !continuous && !loading && !(readerConfig.paragraphMode && readerConfig.paragraphHideBookmark)}
-      <div
-        class="text-base-content/50 pointer-events-none absolute transition-opacity duration-200"
-        class:opacity-0={resizing}
-        style="{vertical
-          ? `top: ${markerTop(marker.inset)}px; left: ${chromeInsetX + frameInset + marker.x}px`
-          : `top: ${chromeInset + marker.y - 8}px; left: ${Math.max(
-              0,
-              chromeInsetX + frameInset + marker.x - 20
-            )}px`}{readerInfo ? `; color: ${readerInfo}` : ''}"
-      >
-        <BookmarkIcon size={16} fill="currentColor" />
-      </div>
-    {/if} -->
-
-    {#if spreadCorners}
-      {@const edge =
-        chromeInsetX +
-        (spread
-          ? frameInset + spreadGap / 2
-          : (frameWidth * effectivePadding(readerConfig.horizontalPadding, readerConfig.maxWidth, frameWidth)) / 200)}
-      {@const top = Math.round(
-        (frameHeight * effectivePadding(readerConfig.verticalPadding, readerConfig.maxHeight, frameHeight)) / 200
-      )}
-      {@const size = Math.max(11, Math.round(readerConfig.fontSize * 0.6))}
-      {@const underButtons = macChrome && top + chromeInset / 2 - size / 2 < windowButtonsBottom}
-      {@const textStyle = `font: ${size}px "${readerConfig.selectedFont}", "Hiragino Mincho ProN", "Yu Mincho", serif${readerInfo ? `; color: ${readerInfo}` : ''}`}
-      <span
-        class="text-base-content/60 pointer-events-none absolute z-20 flex h-7 max-w-[40%] items-center gap-[1em] transition-opacity duration-200"
-        class:opacity-0={resizing}
-        style="top: {top}px; left: {underButtons ? Math.max(edge, windowButtonsRight) : edge}px; {textStyle}"
-      >
-        {#if spreadCorners.left}
-          <span class="tabular-nums">{spreadCorners.left}</span>
-        {/if}
-        <span class="truncate">{spreadCorners.title}</span>
-      </span>
-      <span
-        class="text-base-content/60 pointer-events-none absolute z-20 flex h-7 items-center tabular-nums transition-opacity duration-200"
-        class:opacity-0={resizing}
-        style="top: {top}px; right: {edge}px; {textStyle}"
-      >
-        {spreadCorners.right}
-      </span>
-    {/if}
-
-    {#snippet transportButton(Icon: typeof Play, action: () => void)}
-      <button class="flex size-5 items-center justify-center rounded hover:bg-current/10" onclick={action}>
-        <Icon class="size-3.5" />
-      </button>
-    {/snippet}
-
-    {#snippet popupSlider(
-      value: number,
-      min: number,
-      max: number,
-      set: (value: number) => void,
-      label = '',
-      presets: number[] = []
-    )}
-      {@const percent = ((value - min) / (max - min)) * 100}
-      <div
-        class="invisible absolute bottom-full left-1/2 z-30 -translate-x-1/2 pb-2 opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-has-[:active]:visible group-has-[:active]:opacity-100"
-      >
+      {#if loading}
         <div
-          class="rounded-box border-base-300 text-base-content flex flex-col border bg-base-100 px-2.5 py-1 shadow-md"
+          class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+          style="background-color: {readerBg}"
         >
-          <div class="flex items-center gap-2">
-            <input
-              type="range"
-              class="block h-6 min-w-32 flex-1 cursor-pointer appearance-none rounded-full bg-current/25 bg-clip-content py-[10px] [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-current"
-              style="background-image: linear-gradient(to right, currentColor {percent}%, transparent {percent}%)"
-              {min}
-              {max}
-              step="0.05"
-              {value}
-              oninput={e => set(Number(e.currentTarget.value))}
-            />
-            {#if label}
-              <span class="w-8 text-right tabular-nums">{label}</span>
-            {/if}
-          </div>
-          {#if presets.length}
-            <div class="flex gap-0.5 pb-1">
-              {#each presets as preset (preset)}
-                <button
-                  class="hover:bg-base-content/10 rounded px-1 py-0.5 tabular-nums {value === preset
-                    ? 'bg-base-content/15'
-                    : ''}"
-                  onclick={() => set(preset)}
-                >
-                  {preset}x
-                </button>
-              {/each}
-            </div>
-          {/if}
+          <TypingLoading class="w-8 text-muted-foreground" />
         </div>
-      </div>
-    {/snippet}
+      {/if}
+    </div>
 
-    {#snippet transport(player: SasayakiPlayer)}
-      {@const percent = player.duration ? (player.currentTime / player.duration) * 100 : 0}
-      <div
-        class="absolute bottom-0 left-1/2 z-20 flex w-max max-w-full -translate-x-1/2 flex-wrap items-center justify-center gap-1 py-1.5 text-xs opacity-55 transition-opacity duration-200 hover:opacity-100"
-        style={readerInfo ? `color: ${readerInfo}` : ''}
-      >
-        <div class="flex items-center gap-1 {vertical ? '-scale-x-100' : ''}">
-          {@render transportButton(RotateCcw, () => player.skip(false))}
-          {@render transportButton(Rewind, () => player.prevCue())}
-          <button
-            class="flex size-5 items-center justify-center rounded hover:bg-current/10 {vertical ? '-scale-x-100' : ''}"
-            onclick={() => player.togglePlayback()}
-          >
-            {#if player.isPlaying}
-              <Pause class="size-3.5" fill="currentColor" />
-            {:else}
-              <Play class="size-3.5" fill="currentColor" />
-            {/if}
-          </button>
-          {@render transportButton(FastForward, () => player.nextCue())}
-          {@render transportButton(RotateCw, () => player.skip(true))}
-        </div>
-        {#key player.duration}
-          <input
-            type="range"
-            class="mx-1 h-3 w-32 cursor-pointer appearance-none rounded-full bg-current/25 bg-clip-content py-[5px] [&::-webkit-slider-thumb]:size-2 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-current"
-            style="background-image: linear-gradient(to right, currentColor {percent}%, transparent {percent}%)"
-            min="0"
-            max={player.duration}
-            step="0.1"
-            value={player.currentTime}
-            oninput={e => player.scrub(Number(e.currentTarget.value))}
-          />
-        {/key}
-        <span class="whitespace-nowrap tabular-nums">
-          {formatTime(player.currentTime)} / {formatTime(player.duration)}
-        </span>
-        <div class="group relative flex items-center">
-          <button
-            class="flex size-5 items-center justify-center rounded hover:bg-current/10"
-            onclick={() => player.toggleMute()}
-          >
-            {#if player.volume === 0}
-              <VolumeX class="size-3.5" />
-            {:else if player.volume < 0.5}
-              <Volume1 class="size-3.5 translate-x-[1.5px]" />
-            {:else}
-              <Volume2 class="size-3.5" />
-            {/if}
-          </button>
-          {@render popupSlider(
-            player.volume,
-            0,
-            1,
-            value => player.setVolume(value),
-            `${Math.round(player.volume * 100)}%`
-          )}
-        </div>
-        <div class="group relative -ml-1 flex items-center">
-          <span class="px-1 whitespace-nowrap tabular-nums">{player.rate.toFixed(2)}x</span>
-          {@render popupSlider(player.rate, 0.5, 3, value => player.setRate(value), '', speedPresets)}
-        </div>
-      </div>
-    {/snippet}
-
-    {#if readerConfig.showStatisticsToggle}
-      <div class="absolute bottom-0.5 left-1.5 z-20 flex items-center">
-        <button
-          class="btn btn-ghost btn-xs btn-square text-base-content/60"
-          style={readerInfo ? `color: ${readerInfo}` : ''}
-          onclick={toggleTracking}
-        >
-          {#if stats.isTracking}
-            <Timer class="size-4" />
-          {:else}
-            <TimerOff class="size-4" />
-          {/if}
-        </button>
-      </div>
-    {/if}
-
-    {#if transportVisible && sasayaki}
-      {@render transport(sasayaki)}
-    {/if}
-
-    {#if statsString}
-      <footer
-        class="text-base-content/60 pointer-events-none absolute bottom-0 left-0 z-20 flex flex-col items-start py-1.5 pr-3 text-xs"
-        style="padding-left: {0.75 + (readerConfig.showStatisticsToggle ? 1.5 : 0)}rem{readerInfo
-          ? `; color: ${readerInfo}`
-          : ''}"
-      >
-        <span class="tabular-nums">{statsString}</span>
-      </footer>
-    {/if}
-    {#if progressText}
-      <footer
-        class="text-base-content/60 pointer-events-none absolute right-0 bottom-0 z-20 flex flex-col items-end px-3 py-1.5 text-xs"
-        style={readerInfo ? `color: ${readerInfo}` : ''}
-      >
-        <span class="tabular-nums">{progressText}</span>
-      </footer>
-    {/if}
+    {#each popups as popup, i (popup.id)}
+      <Popup
+        bind:this={popupViews[i]}
+        entries={popup.entries}
+        styles={popup.styles}
+        fonts={importedFonts}
+        anki={popupAnki}
+        dict={dictConfig}
+        scale={readerConfig.popupScale}
+        actionBar={readerConfig.popupActionBar}
+        scanModifier={hotkeyConfig.scanModifier}
+        scanDelay={hotkeyConfig.scanDelay}
+        clickLookup={hotkeyConfig.clickLookup}
+        readerHotkeys={readerShortcutKeys}
+        {onReaderHotkey}
+        disableTransparency={readerConfig.popupDisableTransparency}
+        hasChild={i < popups.length - 1}
+        placement={popup.placement}
+        zIndex={30 + i}
+        sasayaki={popup.sasayakiCue && sasayaki?.hasAudio
+          ? {
+              playing: sasayaki.isPlaying || wasPaused,
+              onReplay: () => sasayaki.playCue(popup.sasayakiCue!, true),
+              onToggle: toggleSasayakiPlayback,
+              onResume: () => {
+                sasayaki.playCue(popup.sasayakiCue!, false)
+                wasPaused = false
+                closePopups()
+              }
+            }
+          : null}
+        onRedirect={lookup}
+        onKanjiRedirect={redirectKanji}
+        onSelected={(text, sentence, offset, rect) => popupLookup(i, text, sentence, offset, rect)}
+        onPress={() => closePopups(i + 1)}
+        onClose={() => closePopups(i)}
+        onHover={over => hider.hover(over ? i : -1)}
+        onMine={content => mineEntry(content, popup)}
+        onDuplicateCheck={checkDuplicates}
+        onShowNotes={showNotes}
+      />
+    {/each}
   </div>
 
-  {#snippet statTile(title: string, value: string, unit = '')}
-    <div class="stat content-start">
-      <div class="stat-title">{title}</div>
-      <div class="stat-value font-mono text-2xl font-semibold tabular-nums">
-        {value}{#if unit}<span class="text-base-content/60 ml-1 font-sans text-base">{unit}</span>{/if}
-      </div>
-    </div>
-  {/snippet}
-  <dialog class="modal" bind:this={statsDialog}>
-    <div class="modal-box border-base-300 max-w-xl border bg-base-100/80 backdrop-blur-lg">
-      <div class="mb-4 flex items-center justify-between">
-        <h3 class="text-base font-semibold">Statistics</h3>
-        <form method="dialog">
-          <button class="btn btn-ghost btn-sm btn-square">
-            <X class="size-4" />
-          </button>
-        </form>
-      </div>
-      <div class="flex flex-col gap-6">
-        <section class="flex flex-col gap-2">
-          <div class="text-base-content/50 flex items-center gap-1 text-xs font-medium tracking-wide uppercase">
-            <span>Session</span>
-            <button class="btn btn-ghost btn-xs btn-square" onclick={toggleTracking}>
-              {#if stats.isTracking}
-                <Pause class="size-3.5" fill="currentColor" />
-              {:else}
-                <Play class="size-3.5" fill="currentColor" />
-              {/if}
-            </button>
-          </div>
-          <div class="stats border-base-300 w-full border">
-            {@render statTile('Characters Read', String(stats.currentSession.charactersRead))}
-            {@render statTile('Reading Speed', String(readingSpeed(stats.currentSession)), '/ h')}
-            {@render statTile('Reading Time', formatDuration(stats.currentSession.readingTime))}
-          </div>
-        </section>
-        <section class="flex flex-col gap-2">
-          <span class="text-base-content/50 text-xs font-medium tracking-wide uppercase"> Today </span>
-          <div class="stats border-base-300 w-full border">
-            {@render statTile('Characters Read', String(stats.todaysTotal.charactersRead))}
-            {@render statTile('Reading Speed', String(readingSpeed(stats.todaysTotal)), '/ h')}
-            {@render statTile('Reading Time', formatDuration(stats.todaysTotal.readingTime))}
-          </div>
-        </section>
-        <section class="flex flex-col gap-2">
-          <span class="text-base-content/50 text-xs font-medium tracking-wide uppercase"> All Time </span>
-          <div class="stats border-base-300 w-full border">
-            {@render statTile('Characters Read', String(stats.allTimeTotal.charactersRead))}
-            {@render statTile('Reading Speed', String(readingSpeed(stats.allTimeTotal)), '/ h')}
-            {@render statTile('Reading Time', formatDuration(stats.allTimeTotal.readingTime))}
-          </div>
-        </section>
-        <section class="flex flex-col gap-2">
-          <span class="text-base-content/50 text-xs font-medium tracking-wide uppercase"> Time to Finish </span>
-          <div class="stats border-base-300 w-full border">
-            {@render statTile('Chapter', formatDuration(timeToFinishChapter))}
-            {@render statTile('Book', formatDuration(timeToFinishBook))}
-          </div>
-        </section>
-      </div>
-    </div>
-    <form method="dialog" class="modal-backdrop">
-      <button>close</button>
-    </form>
-  </dialog>
+  <div
+    class={[
+      'reader-toolbar absolute left-4 z-50 flex max-h-[90vh] w-80 flex-col overflow-hidden rounded-xl bg-glass shadow backdrop-blur-md',
+      fullscreen ? 'top-4' : 'top-8'
+    ]}
+    style:height={menuHeight}
+    style:--height-duration={jumpHeight ? '0ms' : '500ms'}
+    inert={!menuVisible}
+  >
+    <div class="flex h-11 shrink-0 items-center px-1.5">
+      <Button tip="Bookshelf" tipSide="bottom" variant="glass" class="size-8" onclick={onClose}>
+        <ChevronLeft class="size-4" />
+      </Button>
 
-  <dialog class="modal" bind:this={galleryDialog} onclose={() => galleryViews[galleryIndex]?.reset(false)}>
-    <div
-      class="modal-box relative flex h-screen max-h-none w-screen max-w-none flex-col overflow-hidden rounded-none bg-base-100/95 p-0 backdrop-blur-lg"
-    >
+      <Tooltip tip={title} side="bottom">
+        {#snippet trigger({ props })}
+          <h3 {...props} class="mx-1.5 min-w-0 flex-1 truncate text-sm font-medium text-foreground select-none">
+            {title}
+          </h3>
+        {/snippet}
+      </Tooltip>
+
+      {#each visibleReaderPanels as { value, icon: Icon } (value)}
+        <Button
+          tip={value}
+          tipSide="bottom"
+          variant="glass"
+          class={['size-8', readerPanel === value && 'bg-muted-foreground-glass']}
+          onclick={() => toggleReaderPanel(value)}
+        >
+          <Icon class="size-4" />
+        </Button>
+      {/each}
+    </div>
+
+    <div class="h-[0.5px] w-full shrink-0 bg-muted-foreground-glass"></div>
+
+    <div class="relative min-h-0 flex-1" {@attach measurePanel}>
       <div
-        style={macChrome ? 'padding-top: 2.0625rem' : ''}
-        class="border-base-300 flex items-center justify-between border-b px-4 py-2.5"
+        data-panel="Search"
+        inert={displayedPanel !== 'Search' || leaving}
+        {@attach waitForExit}
+        class={[
+          'panel-content absolute inset-0 min-h-0 flex-col overflow-hidden',
+          displayedPanel === 'Search' ? 'flex' : 'hidden'
+        ]}
       >
-        <h3 class="text-base font-semibold">Gallery</h3>
-        <div class="flex items-center gap-1">
-          {#if displayedImages.length}
-            <button
-              class="btn btn-ghost btn-sm btn-square"
-              disabled={galleryZoom <= 1}
-              onclick={() => galleryViews[galleryIndex]?.setZoom(galleryZoom / 1.25)}
-            >
-              <ZoomOut class="size-4" />
-            </button>
-            <button
-              class="btn btn-ghost btn-sm min-w-14 tabular-nums"
-              onclick={() => galleryViews[galleryIndex]?.reset()}
-            >
-              {galleryZoom.toFixed(1)}×
-            </button>
-            <button
-              class="btn btn-ghost btn-sm btn-square"
-              disabled={galleryZoom >= 5}
-              onclick={() => galleryViews[galleryIndex]?.setZoom(galleryZoom * 1.25)}
-            >
-              <ZoomIn class="size-4" />
-            </button>
-            <button class="btn btn-ghost btn-sm btn-square" onclick={downloadGalleryImage}>
-              <Download class="size-4" />
-            </button>
-            <button class="btn btn-ghost btn-sm btn-square" onclick={copyGalleryImage}>
-              {#if galleryCopied}
-                <Check class="size-4" />
-              {:else}
-                <Copy class="size-4" />
-              {/if}
-            </button>
-          {/if}
-          <form method="dialog">
-            <button class="btn btn-ghost btn-sm btn-square">
-              <X class="size-4" />
-            </button>
-          </form>
-        </div>
+        <BookSearch {id} {positionLabel} onJump={jumpToSearchResult} bind:this={bookSearch} />
       </div>
-      {#if displayedImages.length}
-        <div class="flex min-h-0 flex-1">
-          {#if displayedImages.length > 1}
-            <div
-              class="border-base-300 flex w-28 shrink-0 [scrollbar-width:thin] flex-col items-center gap-0.5 overflow-y-auto border-r bg-base-200/50 py-2"
-              bind:this={thumbStripEl}
-            >
-              {#each displayedImages as image, i (image)}
-                <button
-                  class="group flex shrink-0 rounded-md p-2 transition-colors {i === galleryIndex
-                    ? 'bg-base-300'
-                    : 'hover:bg-base-300/50'}"
-                  onclick={() => galleryGoTo(i)}
-                >
-                  <img
-                    src={image + '?w=256'}
-                    alt=""
-                    loading="lazy"
-                    class="h-[90px] w-16 rounded-sm object-cover transition-opacity {i === galleryIndex
-                      ? ''
-                      : 'opacity-50 group-hover:opacity-100'}"
-                  />
-                </button>
-              {/each}
-            </div>
-          {/if}
+
+      {#if displayedPanel && displayedPanel !== 'Search'}
+        {#key displayedPanel}
+          {@const panel = displayedPanel}
           <div
-            class="carousel h-full min-w-0 flex-1 overflow-y-hidden"
-            bind:this={carouselEl}
-            tabindex="-1"
-            onscroll={onCarouselScroll}
+            data-panel={panel}
+            inert={leaving}
+            {@attach waitForExit}
+            style:height={panel === 'Chapters' ? `calc(${panelHeights.Chapters} - 44.5px)` : undefined}
+            class={[
+              'panel-content absolute inset-x-0 top-0 min-h-0',
+              'scroll-fade-b-4 scroll-fade-t-4 scroll-fade-y scrollbar-none overflow-y-auto',
+              panel !== 'Chapters' && 'bottom-0'
+            ]}
           >
-            {#each displayedImages as image, i (image)}
-              <div class="carousel-item h-full w-full items-center justify-center">
-                <ZoomableImage src={image} active={i === galleryIndex} bind:this={galleryViews[i]} />
-              </div>
-            {/each}
-          </div>
-        </div>
-      {:else}
-        <div class="text-base-content/50 flex flex-1 flex-col items-center justify-center gap-2">
-          <Images class="size-8" />
-          <span class="text-sm">No Images</span>
-        </div>
-      {/if}
-    </div>
-  </dialog>
+            {#if panel === 'Chapters'}
+              <div class="flex flex-col p-2">
+                <div class="grid shrink-0 grid-cols-2 gap-2">
+                  {#if cover}
+                    <img src={schemeUrl('cover', id)} alt="" class="w-38 shrink-0 rounded-lg object-cover" />
+                  {:else}
+                    <div class="flex h-53 w-38 shrink-0 items-center justify-center rounded-lg border">No Cover</div>
+                  {/if}
+                  <div class="flex flex-col">
+                    <span class="font-medium">{title}</span>
 
-  {#each popups as popup, i (popup.id)}
-    <Popup
-      bind:this={popupViews[i]}
-      entries={popup.entries}
-      styles={popup.styles}
-      fonts={importedFonts}
-      anki={popupAnki}
-      dict={dictConfig}
-      scale={readerConfig.popupScale}
-      actionBar={readerConfig.popupActionBar}
-      scanModifier={hotkeyConfig.scanModifier}
-      scanDelay={hotkeyConfig.scanDelay}
-      clickLookup={hotkeyConfig.clickLookup}
-      readerHotkeys={readerShortcutKeys}
-      {onReaderHotkey}
-      disableTransparency={readerConfig.popupDisableTransparency}
-      hasChild={i < popups.length - 1}
-      placement={popup.placement}
-      zIndex={30 + i}
-      sasayaki={popup.sasayakiCue && sasayaki?.hasAudio
-        ? {
-            playing: sasayaki.isPlaying || wasPaused,
-            onReplay: () => sasayaki.playCue(popup.sasayakiCue!, true),
-            onToggle: toggleSasayakiPlayback,
-            onResume: () => {
-              sasayaki.playCue(popup.sasayakiCue!, false)
-              wasPaused = false
-              closePopups()
-            }
-          }
-        : null}
-      onRedirect={lookup}
-      onKanjiRedirect={redirectKanji}
-      onSelected={(text, sentence, offset, rect) => popupLookup(i, text, sentence, offset, rect)}
-      onPress={() => closePopups(i + 1)}
-      onClose={() => closePopups(i)}
-      onHover={over => hider.hover(over ? i : -1)}
-      onMine={content => mineEntry(content, popup)}
-      onDuplicateCheck={checkDuplicates}
-      onShowNotes={showNotes}
-    />
-  {/each}
+                    <div class="mt-auto flex flex-col gap-2 text-sm">
+                      {#if pageProgress}
+                        <span class="text-muted-foreground">Pages</span>
+                      {/if}
 
-  {#each ['left', 'right'] as side}
-    {@const panel = side === 'left' ? leftPanel : rightPanel}
-    {@const panelOpen = readerPanel !== null && readerPanel === panel}
-    <aside
-      inert={!panelOpen}
-      class="border-base-300 absolute inset-y-0 z-[2203] flex w-88 flex-col overflow-hidden bg-base-100/80 backdrop-blur transition-all duration-300 {side ===
-      'right'
-        ? 'right-0 border-l'
-        : 'left-0 border-r'} {panelOpen
-        ? 'pointer-events-auto translate-x-0 opacity-100'
-        : `pointer-events-none opacity-0 ${side === 'right' ? 'translate-x-full' : '-translate-x-full'}`}"
-    >
-      <header
-        style={macChrome ? 'padding-top: 2.0625rem' : ''}
-        class="border-base-300 flex shrink-0 items-center justify-between border-b px-4 py-2.5"
-      >
-        <h2 class="text-sm font-semibold">{panel}</h2>
-        <button class="btn btn-ghost btn-sm btn-square" onclick={() => openReaderPanel(null)}>
-          <X class="size-4" />
-        </button>
-      </header>
+                      <div class="flex items-end">
+                        <div class="flex flex-col text-xs">
+                          <span>Book</span>
+                          <span class="text-muted-foreground">{currentChar} / {bookInfo.characterCount}</span>
+                        </div>
+                        {#if pageProgress}
+                          <span>{pageProgress.page} / {pageProgress.total}</span>
+                        {/if}
+                        <span class="ml-auto">{bookPercent}%</span>
+                      </div>
 
-      {#if side === 'left'}
-        <div class="min-h-0 flex-1 flex-col {panel === 'Search' ? 'flex' : 'hidden'}">
-          <BookSearch {id} {positionLabel} onJump={jumpToSearchResult} bind:this={bookSearch} />
-        </div>
-      {/if}
+                      <div class="flex items-end">
+                        <div class="flex flex-col text-xs">
+                          <span>Chapter</span>
+                          <span class="text-muted-foreground">{chapterRange.character} / {chapterRange.total}</span>
+                        </div>
 
-      {#if panel === 'Chapters'}
-        <div class="flex shrink-0 items-start gap-3 px-4 py-3">
-          {#if cover}
-            <img src={schemeUrl('cover', id)} alt="" class="h-[75px] w-[50px] shrink-0 rounded object-cover" />
-          {:else}
-            <div class="bg-base-content/20 h-[75px] w-[50px] shrink-0 rounded"></div>
-          {/if}
-          <div class="flex min-w-0 flex-1 flex-col gap-1">
-            <span class="line-clamp-2 text-sm font-semibold">{title}</span>
-            <div
-              class="grid {pageProgress
-                ? 'grid-cols-[auto_auto_auto_minmax(0,1fr)]'
-                : 'grid-cols-[auto_auto_minmax(0,1fr)]'} text-base-content/60 items-center gap-x-2 text-xs whitespace-nowrap tabular-nums"
-            >
-              <span></span>
-              <span class="text-base-content/40 flex items-center gap-1">
-                Characters
-                <button
-                  class="btn btn-ghost btn-xs btn-square text-base-content/60 h-4 min-h-0"
-                  title="Jump to"
-                  onclick={() => (jumpToOpen = !jumpToOpen)}
-                >
-                  <ArrowRightToLine class="size-3.5" />
-                </button>
-              </span>
-              {#if pageProgress}
-                <span class="text-base-content/40">Pages</span>
-              {/if}
-              <span></span>
-              <span>Book</span>
-              <span>{currentChar} / {bookInfo.characterCount}</span>
-              {#if pageProgress}
-                <span>{pageProgress.page} / {pageProgress.total}</span>
-              {/if}
-              <span class="overflow-hidden text-right">{bookPercent}%</span>
-              <span>Chapter</span>
-              <span>{chapterRange.character} / {chapterRange.total}</span>
-              {#if pageProgress}
-                <span>{pageProgress.chapterPage} / {pageProgress.chapterTotal}</span>
-              {/if}
-              <span class="overflow-hidden text-right">
-                {(chapterRange.total > 0 ? (chapterRange.character / chapterRange.total) * 100 : 0).toFixed(1)}%
-              </span>
-            </div>
-          </div>
-        </div>
+                        {#if pageProgress}
+                          <span>{pageProgress.chapterPage} / {pageProgress.chapterTotal}</span>
+                        {/if}
+                        <span class="ml-auto">
+                          {(chapterRange.total > 0 ? (chapterRange.character / chapterRange.total) * 100 : 0).toFixed(
+                            1
+                          )}%
+                        </span>
+                      </div>
 
-        {#if jumpToOpen}
-          <div class="border-base-300 flex flex-col gap-2 border-b px-4 pb-3">
-            <span class="text-sm font-semibold">Jump to</span>
-            <input
-              class="input input-sm w-full"
-              placeholder="Character count"
-              bind:value={jumpToInput}
-              onkeydown={e => e.key === 'Enter' && confirmJumpTo()}
-            />
-            {#if jumpToInvalid}
-              <span class="text-error text-xs">Please enter a valid character count</span>
-            {/if}
-            <div class="flex justify-end gap-2">
-              <button
-                class="btn btn-ghost btn-sm"
-                onclick={() => {
-                  jumpToOpen = false
-                  jumpToInput = ''
-                  jumpToInvalid = false
-                }}
-              >
-                Cancel
-              </button>
-              <button class="btn btn-neutral btn-sm" onclick={confirmJumpTo}>Go</button>
-            </div>
-          </div>
-        {/if}
-
-        <ul class="min-h-0 w-full flex-1 overflow-y-auto py-1" bind:this={chapterList}>
-          {#each toc as item, i (i)}
-            <li data-chapter={i}>
-              <button
-                class="relative isolate flex w-full items-center justify-between gap-3 py-2 pr-4 text-left hover:bg-base-200 {i ===
-                currentTocIndex
-                  ? 'bg-base-200'
-                  : ''} {i < currentTocIndex ? 'text-base-content/50' : ''}"
-                style="padding-left: {16 + item.indentLevel * 16}px"
-                title={item.label}
-                onclick={() => {
-                  closePopups()
-                  recordPosition()
-                  navigateTo(item.spineIndex, 0, item.fragment)
-                }}
-              >
-                {#if i === currentTocIndex && chapterRange.total > 0}
-                  <span
-                    class="bg-base-300 absolute inset-y-0 left-0 -z-10"
-                    style:width="{(chapterRange.character / chapterRange.total) * 100}%"
-                  ></span>
-                {/if}
-                <span class="min-w-0 flex-1 truncate {item.indentLevel > 0 ? 'text-[13px]' : 'text-sm'}">
-                  {item.label}
-                </span>
-                {#if chapterChars(item) !== null}
-                  <span class="text-base-content/50 shrink-0 text-xs tabular-nums">
-                    {positionLabel(chapterChars(item)!, item.spineIndex)}
-                  </span>
-                {/if}
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {:else if panel === 'Highlights'}
-        <HighlightList
-          {highlights}
-          {bookInfo}
-          {toc}
-          {positionLabel}
-          onDelete={removeHighlight}
-          onJump={highlight => {
-            closePopups()
-            jumpToCharacter(highlight.character)
-          }}
-        />
-      {:else if panel === 'Sasayaki' && sasayaki}
-        <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-          <div class="card border-base-300 border">
-            <div class="card-body gap-4 p-3">
-              <div class="flex min-w-0 items-center gap-3">
-                {#if sasayaki.cover}
-                  <img src={sasayaki.cover} alt="" class="size-12 shrink-0 rounded-md object-cover" />
-                {/if}
-                <span class="truncate text-sm">
-                  {sasayaki.playback.audioPath?.split(/[\\/]/).pop() ?? 'No file selected'}
-                </span>
-              </div>
-              {#if sasayaki.hasAudio}
-                <div
-                  class="text-base-content/60 flex items-center justify-center gap-3 {vertical ? '-scale-x-100' : ''}"
-                >
-                  <button class="btn btn-ghost btn-sm btn-square" onclick={() => sasayaki.skip(false)}>
-                    <RotateCcw class="size-4" />
-                  </button>
-                  <button class="btn btn-ghost btn-sm btn-square" onclick={() => sasayaki.prevCue()}>
-                    <Rewind class="size-4" />
-                  </button>
-                  <button
-                    class="btn btn-circle bg-base-content border-0 text-base-100 {vertical ? '-scale-x-100' : ''}"
-                    onclick={() => sasayaki.togglePlayback()}
-                  >
-                    {#if sasayaki.isPlaying}
-                      <Pause class="size-4" fill="currentColor" />
-                    {:else}
-                      <Play class="size-4" fill="currentColor" />
-                    {/if}
-                  </button>
-                  <button class="btn btn-ghost btn-sm btn-square" onclick={() => sasayaki.nextCue()}>
-                    <FastForward class="size-4" />
-                  </button>
-                  <button class="btn btn-ghost btn-sm btn-square" onclick={() => sasayaki.skip(true)}>
-                    <RotateCw class="size-4" />
-                  </button>
-                </div>
-                <div class="flex flex-col gap-1">
-                  {#key sasayaki.duration}
-                    <input
-                      type="range"
-                      class="range range-xs text-primary"
-                      min="0"
-                      max={sasayaki.duration}
-                      step="0.1"
-                      value={sasayaki.currentTime}
-                      oninput={e => sasayaki.scrub(Number(e.currentTarget.value))}
-                    />
-                  {/key}
-                  <div class="text-base-content/60 flex justify-between text-xs tabular-nums">
-                    <span>{formatTime(sasayaki.currentTime)}</span>
-                    <span>−{formatTime(Math.max(sasayaki.duration - sasayaki.currentTime, 0))}</span>
+                      <div class="flex items-center">
+                        <span class="text-xs">Characters</span>
+                        <Button
+                          variant="ghost"
+                          class="ml-auto size-6"
+                          tip="Jump to"
+                          onclick={() => (jumpToOpen = !jumpToOpen)}
+                        >
+                          <ArrowRightToLine class="size-4" />
+                        </Button>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              {/if}
-            </div>
+                {#if jumpToOpen}
+                  <div class="flex flex-col gap-1 border-b py-2">
+                    <div class="mb-1 flex justify-between">
+                      <span class="text-sm font-semibold">Jump to</span>
+                      <Button
+                        variant="ghost"
+                        class="px-1 text-sm"
+                        onclick={() => {
+                          jumpToOpen = false
+                          jumpToInput = ''
+                          jumpToInvalid = false
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                    <div class="flex gap-1">
+                      <input
+                        class="h-8 w-full rounded-sm border bg-muted/50 px-2 text-muted-foreground"
+                        placeholder="Character count"
+                        bind:value={jumpToInput}
+                        onkeydown={e => e.key === 'Enter' && confirmJumpTo()}
+                      />
+
+                      <Button class="h-8 w-1/6 rounded-sm! px-2" onclick={confirmJumpTo}>Go</Button>
+                    </div>
+                    {#if jumpToInvalid}
+                      <span class="text-xs text-destructive">Please enter a valid character count</span>
+                    {/if}
+                  </div>
+                {/if}
+                <ul class="mt-2 flex flex-col gap-0.5" bind:this={chapterList}>
+                  {#each toc as item, i (i)}
+                    <li data-chapter={i}>
+                      <Button
+                        variant="glass"
+                        class={[
+                          'relative h-8 w-full overflow-hidden rounded-lg! px-2 text-left',
+                          i === currentTocIndex ? 'bg-muted-foreground-glass' : '',
+                          i < currentTocIndex ? 'text-muted-foreground' : ''
+                        ]}
+                        tip={item.label}
+                        onclick={() => {
+                          closePopups()
+                          recordPosition()
+                          navigateTo(item.spineIndex, 0, item.fragment)
+                        }}
+                      >
+                        {#if i === currentTocIndex && chapterRange.total > 0}
+                          <span
+                            class="absolute inset-y-0 left-0 -z-10 rounded-xl bg-muted"
+                            style:width="{(chapterRange.character / chapterRange.total) * 100}%"
+                          ></span>
+                        {/if}
+                        <span class={['min-w-0 flex-1 truncate', item.indentLevel > 0 ? 'text-[12px]' : 'text-sm']}>
+                          {item.label}
+                        </span>
+                        {#if chapterChars(item) !== null}
+                          <span class="ml-4 shrink-0 text-xs text-muted-foreground tabular-nums">
+                            {positionLabel(chapterChars(item)!, item.spineIndex)}
+                          </span>
+                        {/if}
+                      </Button>
+                    </li>
+                  {/each}
+                </ul>
+              </div>
+            {:else if panel === 'Appearance'}
+              <div class="flex flex-col" data-measure>
+                <Appearance
+                  compact
+                  bind:fonts={importedFonts}
+                  onRestyle={postRestyle}
+                  onReload={pushFrame}
+                  onPopupResize={relayoutPopups}
+                />
+              </div>
+            {:else if panel === 'Highlights'}
+              <HighlightList
+                {highlights}
+                {bookInfo}
+                {toc}
+                {positionLabel}
+                onDelete={removeHighlight}
+                onJump={highlight => {
+                  closePopups()
+                  jumpToCharacter(highlight.character)
+                }}
+              />
+            {:else if panel === 'Sasayaki' && sasayaki}
+              <div class="flex flex-col" data-measure>
+                <div class="flex gap-2 p-2">
+                  {#if sasayaki.cover}
+                    <img src={sasayaki.cover} alt="" class="size-28 shrink-0 rounded object-cover" />
+                  {/if}
+                  <div class="flex w-full flex-col">
+                    <div class="flex items-center">
+                      {#if sasayaki.playback.audioPath}
+                        <span class="truncate text-sm font-medium">
+                          {sasayaki.playback.audioPath.split(/[\\/]/).pop()}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          class="ml-auto size-6"
+                          onclick={() => (showSasayakiSettings = !showSasayakiSettings)}
+                        >
+                          <Bolt class="size-4" />
+                        </Button>
+                      {:else}
+                        <Button variant="ghost" class="h-8 w-1/2 px-2" onclick={loadSasayakiAudio}>
+                          <Upload class="mr-1 size-4.5" />
+                          Load Audio
+                        </Button>
+                        <Button variant="ghost" class="h-8 w-1/2 px-2" onclick={() => (matchDialogOpen = true)}>
+                          <Captions class="mr-1 size-4.5" />
+                          Match
+                        </Button>
+                      {/if}
+                    </div>
+                    {#if sasayaki.hasAudio}
+                      <div
+                        class={[
+                          'mt-4 flex items-center justify-center gap-3 text-muted-foreground',
+                          vertical ? '-scale-x-100' : ''
+                        ]}
+                      >
+                        <div class="flex w-full items-center justify-between">
+                          <div>
+                            <Button variant="ghost" class="size-6 rounded-full" onclick={() => sasayaki.skip(false)}>
+                              <RotateCcw class="size-4" />
+                            </Button>
+                            <Button variant="ghost" class="size-6 rounded-full" onclick={() => sasayaki.prevCue()}>
+                              <Rewind class="size-4" />
+                            </Button>
+                          </div>
+                          <Button
+                            class={[
+                              'size-8 rounded-full bg-muted-foreground-glass! text-muted-foreground!',
+                              vertical ? '-scale-x-100' : ''
+                            ]}
+                            onclick={() => sasayaki.togglePlayback()}
+                          >
+                            {#if sasayaki.isPlaying}
+                              <Pause class="size-4" fill="currentColor" />
+                            {:else}
+                              <Play class="size-4" fill="currentColor" />
+                            {/if}
+                          </Button>
+                          <div>
+                            <Button variant="ghost" class="size-6 rounded-full" onclick={() => sasayaki.nextCue()}>
+                              <FastForward class="size-4" />
+                            </Button>
+                            <Button variant="ghost" class="size-6 rounded-full" onclick={() => sasayaki.skip(true)}>
+                              <RotateCw class="size-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="flex flex-col">
+                        <Slider
+                          label="Playback position"
+                          class="pt-2"
+                          size="sm"
+                          min={0}
+                          max={sasayaki.duration}
+                          step={0.1}
+                          value={sasayaki.currentTime}
+                          bind:preview={playbackPreview}
+                          disabled={!sasayaki.duration}
+                          onValueCommit={value => sasayaki?.scrub(value)}
+                        />
+
+                        <div class="flex justify-between text-xs text-muted-foreground tabular-nums">
+                          <span>{formatTime(playbackPreview ?? sasayaki.currentTime)}</span>
+                          <span>
+                            −{formatTime(Math.max(sasayaki.duration - (playbackPreview ?? sasayaki.currentTime), 0))}
+                          </span>
+                        </div>
+                      </div>
+                    {/if}
+                  </div>
+                </div>
+
+                {#if sasayaki.errorMessage}
+                  <span class="text-error text-sm select-text">{sasayaki.errorMessage}</span>
+                {/if}
+
+                <Collapsible.Root open={showSasayakiSettings}>
+                  <Collapsible.Content
+                    class="grid grid-rows-[1fr] overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down motion-reduce:animate-none"
+                  >
+                    <div class="min-h-0 overflow-hidden">
+                      <SasayakiSettings compact>
+                        <SliderInput
+                          label="Delay"
+                          value={sasayaki.delay}
+                          min={-4}
+                          max={4}
+                          step={0.05}
+                          formatValue={value => `${value >= 0 ? '+' : ''}${value.toFixed(2)}s`}
+                          onValueChange={value => sasayaki.setDelay(value)}
+                        />
+                        <SliderInput
+                          label="Speed"
+                          value={sasayaki.rate}
+                          min={0.5}
+                          max={3}
+                          step={0.05}
+                          formatValue={value => `${value.toFixed(2)}x`}
+                          onValueChange={value => sasayaki.setRate(value)}
+                        />
+                        <SliderInput
+                          label="Volume"
+                          value={sasayaki.volume}
+                          min={0}
+                          max={1}
+                          step={0.05}
+                          formatValue={value => `${Math.round(value * 100)}%`}
+                          onValueChange={value => sasayaki.setVolume(value)}
+                        />
+                      </SasayakiSettings>
+
+                      <div class="flex gap-1 border-t border-muted-foreground-glass p-2">
+                        <Button variant="ghost" class="h-8 w-1/2 px-2" onclick={loadSasayakiAudio}>
+                          <Upload class="mr-1 size-4.5" />
+                          Load Audio
+                        </Button>
+
+                        <Button variant="ghost" class="h-8 w-1/2 px-2" onclick={() => (matchDialogOpen = true)}>
+                          <Captions class="mr-1 size-4.5" />
+                          Match
+                        </Button>
+                      </div>
+                    </div>
+                  </Collapsible.Content>
+                </Collapsible.Root>
+              </div>
+            {/if}
           </div>
-          {#if sasayaki.errorMessage}
-            <span class="text-error text-sm select-text">{sasayaki.errorMessage}</span>
-          {/if}
-
-          <SettingGroup>
-            <SettingSlider
-              label="Delay"
-              compact
-              value={sasayaki.delay}
-              display={`${sasayaki.delay >= 0 ? '+' : ''}${sasayaki.delay.toFixed(2)}s`}
-              min={-4}
-              max={4}
-              step={0.05}
-              onchange={value => sasayaki.setDelay(value)}
-            />
-            <SettingSlider
-              label="Speed"
-              compact
-              value={sasayaki.rate}
-              display={`${sasayaki.rate.toFixed(2)}x`}
-              min={0.5}
-              max={3}
-              step={0.05}
-              onchange={value => sasayaki.setRate(value)}
-            />
-            <SettingSlider
-              label="Volume"
-              compact
-              value={sasayaki.volume}
-              display={`${Math.round(sasayaki.volume * 100)}%`}
-              min={0}
-              max={1}
-              step={0.05}
-              onchange={value => sasayaki.setVolume(value)}
-            />
-          </SettingGroup>
-
-          <SasayakiSettings compact />
-
-          <div class="mt-auto flex gap-2">
-            <button class="btn btn-outline btn-sm flex-1" onclick={loadSasayakiAudio}>
-              <Upload class="size-4" />
-              Load Audio
-            </button>
-            <button class="btn btn-outline btn-sm flex-1" onclick={() => matchDialog?.show(id)}>
-              <Captions class="size-4" />
-              Match
-            </button>
-          </div>
-        </div>
-      {:else if panel === 'Appearance'}
-        <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-          <Appearance
-            compact
-            bind:fonts={importedFonts}
-            onRestyle={postRestyle}
-            onReload={pushFrame}
-            onPopupResize={relayoutPopups}
-          />
-        </div>
+        {/key}
       {/if}
-    </aside>
-  {/each}
-  <MatchDialog bind:this={matchDialog} {onMatched} />
+    </div>
+  </div>
+
+  <div
+    class={[
+      'reader-toolbar absolute right-4 z-50 flex max-h-[80vh] flex-col overflow-hidden rounded-xl bg-glass shadow backdrop-blur-md',
+      fullscreen ? 'top-4' : 'top-8'
+    ]}
+    inert={!menuVisible}
+  >
+    <div class="flex h-11 shrink-0 items-center px-1.5">
+      {#if backTarget !== null}
+        <Button
+          tip={`Back to ${backTarget}`}
+          tipSide="bottom"
+          variant="glass"
+          class="size-8"
+          onclick={navigateBackwards}
+        >
+          <Undo2 class="size-4" />
+        </Button>
+      {/if}
+
+      {#if forwardTarget !== null}
+        <Button
+          tip={`Forward to ${forwardTarget}`}
+          tipSide="bottom"
+          variant="glass"
+          class="size-8"
+          onclick={navigateForwards}
+        >
+          <Redo2 class="size-4" />
+        </Button>
+      {/if}
+
+      <Button tip="Gallery" tipSide="bottom" variant="glass" class="size-8" onclick={() => openGalleryImage()}>
+        <Images class="size-4" />
+      </Button>
+
+      <Button tip="Statistics" tipSide="bottom" variant="glass" class="size-8" onclick={() => (statsDialogOpen = true)}>
+        <ChartLine class="size-4" />
+      </Button>
+
+      <Button
+        tip={fullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+        tipSide="bottom"
+        variant="glass"
+        class="size-8"
+        onclick={toggleFullscreen}
+      >
+        {#if fullscreen}
+          <Minimize class="size-4" />
+        {:else}
+          <Maximize class="size-4" />
+        {/if}
+      </Button>
+    </div>
+  </div>
+
+  {#if spreadCorners}
+    {@const size = Math.max(11, Math.round(readerConfig.fontSize * 0.6))}
+    <div
+      class={[
+        'pointer-events-none fixed inset-x-0 top-0 z-20 flex justify-center bg-transparent py-2 text-muted-foreground tabular-nums transition-opacity duration-20',
+        resizing && 'opacity-0'
+      ]}
+      style:font-size={`${size}px`}
+      style:font-family={`"${readerConfig.selectedFont}", "Hiragino Mincho ProN", "Yu Mincho", serif`}
+      style:color={readerInfo || undefined}
+    >
+      {#if spreadCorners.left}
+        <span class="shrink-0">{spreadCorners.left}</span>
+      {/if}
+
+      {#if spreadCorners.title}
+        <span class="mx-2 truncate text-center">{spreadCorners.title}</span>
+      {/if}
+
+      {#if spreadCorners.right}
+        <span class="shrink-0">{spreadCorners.right}</span>
+      {/if}
+    </div>
+  {/if}
+
+  {#if readerConfig.showStatisticsToggle || statsString || progressText}
+    <div
+      class="pointer-events-none fixed inset-x-0 bottom-0 z-20
+      flex items-center justify-between gap-3 px-2 py-1
+      text-xs text-muted-foreground tabular-nums select-none"
+      style:color={readerInfo || undefined}
+    >
+      <div class="flex shrink-0 items-center gap-1">
+        {#if readerConfig.showStatisticsToggle}
+          <Button variant="glass" class="pointer-events-auto size-6 text-muted-foreground" onclick={toggleTracking}>
+            {#if stats.isTracking}
+              <Timer class="size-4" />
+            {:else}
+              <TimerOff class="size-4" />
+            {/if}
+          </Button>
+        {/if}
+
+        {#if statsString}
+          <span class="text-muted-foreground">{statsString}</span>
+        {/if}
+      </div>
+
+      {#if progressText}
+        <span class="min-w-0 text-right text-muted-foreground">
+          {progressText}
+        </span>
+      {/if}
+    </div>
+  {/if}
+
+  {#if transportVisible && sasayaki}
+    <div
+      class="reader-toolbar bottom-toolbar fixed inset-x-4 bottom-4 z-40 rounded-xl bg-glass p-2 shadow backdrop-blur-md"
+      inert={!menuVisible}
+    >
+      <div class="flex items-center">
+        <Button class="mr-1 size-8 shrink-0 text-muted-foreground" variant="glass" onclick={() => sasayaki.prevCue()}>
+          <ChevronLeft class="size-4 stroke-[2.5]" />
+        </Button>
+        <span class="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {formatTime(playbackPreview ?? sasayaki.currentTime)}
+        </span>
+        <Slider
+          class="mx-4"
+          label="Playback position"
+          min={0}
+          max={sasayaki.duration}
+          step={0.1}
+          value={sasayaki.currentTime}
+          bind:preview={playbackPreview}
+          disabled={!sasayaki.duration}
+          onValueCommit={value => sasayaki.scrub(value)}
+        />
+
+        <span class="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {formatTime(sasayaki.duration)}
+        </span>
+        <Button class="ml-1 size-8 shrink-0 text-muted-foreground" variant="glass" onclick={() => sasayaki.nextCue()}>
+          <ChevronRight class="size-4 stroke-[2.5]" />
+        </Button>
+      </div>
+      <div class="mt-px flex">
+        <Button
+          tip={sasayaki.isPlaying ? 'Pause' : 'Play'}
+          variant="ghost"
+          class="size-8 hover:text-muted-foreground"
+          onclick={() => sasayaki.togglePlayback()}
+        >
+          {#if sasayaki.isPlaying}
+            <Pause class="size-4" fill="currentColor" />
+          {:else}
+            <Play class="size-4" fill="currentColor" />
+          {/if}
+        </Button>
+
+        <div class="ml-auto flex gap-px">
+          <Popover bind:open={rateOpen}>
+            {#snippet trigger({ props })}
+              <Button {...props} tip="Playback Speed" variant="ghost" class="px-2 font-mono text-sm">
+                {sasayaki.rate.toFixed(2)}x
+              </Button>
+            {/snippet}
+            <div>
+              <Slider
+                label="Playback speed"
+                size="sm"
+                min={0.5}
+                max={3}
+                step={0.05}
+                value={sasayaki.rate}
+                onValueChange={value => sasayaki.setRate(value)}
+              />
+              <div class="flex justify-between">
+                {#each speedPresets.toReversed() as rate (rate)}
+                  <Button
+                    variant="ghost"
+                    class={['h-7 px-2 font-mono text-xs', sasayaki.rate === rate && 'bg-muted text-foreground']}
+                    onclick={() => sasayaki.setRate(rate)}
+                  >
+                    {rate}x
+                  </Button>
+                {/each}
+              </div>
+            </div>
+          </Popover>
+
+          <Popover bind:open={volumeOpen}>
+            {#snippet trigger({ props })}
+              <Button {...props} tip="Volume" variant="ghost" class="size-8 shrink-0">
+                {#if sasayaki.volume === 0}
+                  <VolumeX class="size-4" />
+                {:else if sasayaki.volume < 0.5}
+                  <Volume1 class="size-4" />
+                {:else}
+                  <Volume2 class="size-4" />
+                {/if}
+              </Button>
+            {/snippet}
+            <div class="flex h-50 w-9 flex-col items-center gap-2 py-1">
+              <span class="shrink-0 text-xs tabular-nums">
+                {Math.round(sasayaki.volume * 100)}%
+              </span>
+
+              <div class="min-h-0 flex-1">
+                <Slider
+                  label="Volume"
+                  size="sm"
+                  orientation="vertical"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={sasayaki.volume}
+                  onValueChange={value => sasayaki.setVolume(value)}
+                />
+              </div>
+
+              <Button variant="ghost" class="size-7 shrink-0" onclick={() => sasayaki.toggleMute()}>
+                {#if sasayaki.volume === 0}
+                  <VolumeX class="size-4" />
+                {:else}
+                  <Volume2 class="size-4" />
+                {/if}
+              </Button>
+            </div>
+          </Popover>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+  {#if selectionMenuOpen}
+    <div class="fixed inset-0 z-59" aria-hidden="true"></div>
+  {/if}
+
+  <ContextMenu
+    bind:open={selectionMenuOpen}
+    class="z-60 w-44"
+    contentProps={{
+      collisionPadding: 8
+    }}
+  >
+    {#snippet trigger({ props })}
+      <div {...props} bind:this={selectionTrigger} hidden></div>
+    {/snippet}
+
+    <ContextMenuItem onSelect={copySelection}>
+      <Copy class="mr-2 size-4" />
+      Copy
+      <span class="ml-auto text-xs text-muted-foreground">
+        {isMac ? '⌘C' : 'Ctrl+C'}
+      </span>
+    </ContextMenuItem>
+
+    <ContextMenuSub class="z-61 w-36">
+      {#snippet trigger({ props })}
+        <Button {...props} variant="glass" class="h-7 w-full justify-start px-2 text-sm">
+          <Highlighter class="mr-2 size-4" />
+          Highlight
+          <ChevronRight class="ml-auto size-4" />
+        </Button>
+      {/snippet}
+
+      {#each Object.entries(highlightColors) as [color, rgb] (color)}
+        <ContextMenuItem onSelect={() => highlightSelection(color)}>
+          <span class="mr-2 size-3 rounded-full" style:background-color={`rgb(${rgb.join(',')})`}></span>
+
+          {color.charAt(0).toUpperCase() + color.slice(1)}
+        </ContextMenuItem>
+      {/each}
+    </ContextMenuSub>
+  </ContextMenu>
+
+  <MatchDialog bind:open={matchDialogOpen} {id} {onMatched} />
+  <GalleryDialog bind:open={galleryDialogOpen} {id} images={bookInfo.images ?? []} imageUrl={galleryImageUrl} />
+  <StatsDialog
+    bind:open={statsDialogOpen}
+    {stats}
+    {timeToFinishChapter}
+    {timeToFinishBook}
+    onToggleTracking={toggleTracking}
+  />
 </div>
+
+<style>
+  .reader-toolbar {
+    opacity: 1;
+    transform: translateY(0);
+
+    transition:
+      transform 450ms cubic-bezier(0.34, 1.55, 0.65, 1),
+      opacity 150ms linear,
+      height var(--height-duration, 500ms) cubic-bezier(0.2, 0.8, 0.4, 1.08);
+  }
+
+  .reader-toolbar[inert] {
+    opacity: 0;
+    transform: translateY(var(--toolbar-y, -30px));
+  }
+
+  .bottom-toolbar {
+    --toolbar-y: 30px;
+  }
+
+  @starting-style {
+    .bottom-toolbar {
+      opacity: 0;
+      transform: translateY(30px);
+    }
+  }
+
+  .panel-content {
+    opacity: 1;
+    transform: scale(1);
+
+    transition:
+      opacity 350ms cubic-bezier(0.34, 1.55, 0.65, 1) 150ms,
+      transform 350ms cubic-bezier(0.34, 1.55, 0.65, 1) 150ms;
+  }
+
+  @starting-style {
+    .panel-content {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+
+  .panel-content[inert] {
+    opacity: 0;
+    transform: scale(0.97);
+
+    transition:
+      opacity 150ms ease-in,
+      transform 150ms ease-in;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .panel-content,
+    .panel-content[inert] {
+      transition: none;
+    }
+  }
+</style>

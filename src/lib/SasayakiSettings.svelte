@@ -1,28 +1,30 @@
 <script lang="ts">
-  import { ChevronDown, ChevronRight } from "@lucide/svelte";
-  import { colorAlpha, colorHex, sasayakiConfig, saveSasayakiConfig, withAlpha } from "./sasayakiConfig.svelte";
-  import SettingGroup from "./SettingGroup.svelte";
-  import SettingsSection from "./SettingsSection.svelte";
-  import SettingRow from "./SettingRow.svelte";
-  import SettingToggle from "./SettingToggle.svelte";
-  import SettingStepper from "./SettingStepper.svelte";
-  import SettingSlider from "./SettingSlider.svelte";
+  import type { Snippet } from 'svelte'
+  import { AudioLines, Spotlight } from '@lucide/svelte'
+  import { sasayakiConfig, saveSasayakiConfig } from './sasayakiConfig.svelte'
+  import SettingsSection from './SettingsSection.svelte'
+  import SettingRow from './SettingRow.svelte'
+  import SettingToggle from './SettingToggle.svelte'
+  import SettingSlider from './SettingSlider.svelte'
+  import SelectInput from './components/SelectInput.svelte'
+  import { Accordion } from 'bits-ui'
+  import ReaderSettingGroup from './ReaderSettingGroup.svelte'
+  import ToggleInput from './components/ToggleInput.svelte'
+  import ColorPicker from './components/ColorPicker.svelte'
 
-  let { compact = false }: { compact?: boolean } = $props();
-
-  let showColors = $state(false);
+  let { compact = false, children }: { compact?: boolean; children?: Snippet } = $props()
 
   const themes = [
-    ["Light Theme", "sasayakiTextColor", "sasayakiBackgroundColor", "sasayakiUnderlineColor"],
-    ["Dark Theme", "sasayakiDarkTextColor", "sasayakiDarkBackgroundColor", "sasayakiDarkUnderlineColor"],
-  ] as const;
+    ['Light Theme', 'sasayakiTextColor', 'sasayakiBackgroundColor', 'sasayakiUnderlineColor'],
+    ['Dark Theme', 'sasayakiDarkTextColor', 'sasayakiDarkBackgroundColor', 'sasayakiDarkUnderlineColor']
+  ] as const
 
-  type Theme = (typeof themes)[number];
+  type Theme = (typeof themes)[number]
 
-  const underline = $derived(sasayakiConfig.sasayakiHighlightStyle === "Underline");
+  const underline = $derived(sasayakiConfig.sasayakiHighlightStyle === 'Underline')
 
   function colorRows([, text, background, line]: Theme): [string, Theme[1 | 2 | 3]][] {
-    return [["Text Color", text], underline ? ["Underline Color", line] : ["Background Color", background]];
+    return [['Text Color', text], underline ? ['Underline Color', line] : ['Background Color', background]]
   }
 </script>
 
@@ -46,13 +48,14 @@
     onchange={saveSasayakiConfig}
   />
   {#if sasayakiConfig.sasayakiImagePause}
-    <SettingStepper
+    <SettingSlider
       label="Pause Duration"
       {compact}
       bind:value={sasayakiConfig.sasayakiImagePauseDuration}
-      suffix="s"
       min={1}
       max={30}
+      step={1}
+      formatValue={value => `${value}s`}
       onchange={saveSasayakiConfig}
     />
   {/if}
@@ -84,26 +87,24 @@
 
 {#snippet highlightStyle()}
   <SettingRow label="Highlight Style" {compact}>
-    <div class="join">
-      {#each ["Background", "Underline"] as const as style (style)}
-        <button
-          class="btn join-item btn-sm {sasayakiConfig.sasayakiHighlightStyle === style ? 'btn-active' : ''}"
-          onclick={() => {
-            sasayakiConfig.sasayakiHighlightStyle = style;
-            saveSasayakiConfig();
-          }}
-        >
-          {style}
-        </button>
-      {/each}
-    </div>
+    <ToggleInput
+      label={compact ? 'Highlight Style' : undefined}
+      aria-label="Highlight Style"
+      sliderColor={compact ? 'muted' : 'primary'}
+      options={[
+        { label: 'Background', value: 'Background' },
+        { label: 'Underline', value: 'Underline' }
+      ] as const}
+      bind:value={sasayakiConfig.sasayakiHighlightStyle}
+      onValueChange={saveSasayakiConfig}
+    />
   </SettingRow>
   {#if underline}
     <SettingSlider
       label="Thickness"
       {compact}
       bind:value={sasayakiConfig.sasayakiUnderlineThickness}
-      display={`${sasayakiConfig.sasayakiUnderlineThickness}px`}
+      formatValue={value => `${value}px`}
       min={0.5}
       max={2.5}
       step={0.25}
@@ -115,78 +116,52 @@
 {#snippet colors(theme: Theme)}
   {#each colorRows(theme) as [label, key] (key)}
     <SettingRow {label} {compact}>
-      <div class="flex items-center gap-2">
-        <input
-          type="range"
-          class="range range-xs text-primary {compact ? 'w-20' : 'w-24'}"
-          min="0"
-          max="1"
-          step="0.05"
-          value={colorAlpha(sasayakiConfig[key])}
-          oninput={(e) => {
-            sasayakiConfig[key] = withAlpha(sasayakiConfig[key], Number(e.currentTarget.value));
-            saveSasayakiConfig();
-          }}
-        />
-        <input
-          type="color"
-          class="size-5 cursor-pointer appearance-none rounded-full bg-transparent p-0 ring-1 ring-base-content/30 ring-offset-2 ring-offset-base-100 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0"
-          value={colorHex(sasayakiConfig[key])}
-          oninput={(e) => {
-            sasayakiConfig[key] = e.currentTarget.value + sasayakiConfig[key].slice(7);
-            saveSasayakiConfig();
-          }}
-        />
-      </div>
+      <ColorPicker
+        {label}
+        showLabel={compact}
+        class={compact ? undefined : 'w-fit!'}
+        alpha
+        bind:color={sasayakiConfig[key]}
+        onColorPreview={color => (sasayakiConfig[key] = color)}
+        onColorChange={saveSasayakiConfig}
+      />
     </SettingRow>
   {/each}
 {/snippet}
 
 {#if compact}
-  <SettingGroup>
-    {@render settings()}
-    {@render controlBar()}
-  </SettingGroup>
-  <SettingGroup>
-    <span class="text-xs font-medium text-base-content/60">Paragraph Mode</span>
-    {@render paragraphMode()}
-  </SettingGroup>
-  <SettingGroup>
-    <button class="flex items-center justify-between gap-2 text-left text-sm" onclick={() => (showColors = !showColors)}>
-      Highlight
-      <span class="flex items-center gap-2 text-xs text-base-content/60">
-        {#each themes as [title, , background, line] (title)}
-          {title.split(" ")[0]}
-          <span
-            class="size-4 rounded-full ring-1 ring-base-content/30"
-            style:background-color={sasayakiConfig[underline ? line : background]}
-          ></span>
-        {/each}
-        {#if showColors}
-          <ChevronDown class="size-4" />
-        {:else}
-          <ChevronRight class="size-4" />
-        {/if}
-      </span>
-    </button>
-    {#if showColors}
+  <Accordion.Root type="multiple" class="flex flex-col">
+    <ReaderSettingGroup value="theme" label="Settings" icon={AudioLines}>
+      {@render children?.()}
+      {@render settings()}
+      {@render controlBar()}
+      <span class="px-2 text-xs font-medium text-muted-foreground">Paragraph Mode</span>
+      {@render paragraphMode()}
+    </ReaderSettingGroup>
+    <ReaderSettingGroup value="Highlight" label="Highlight" icon={Spotlight}>
       {@render highlightStyle()}
       {#each themes as theme (theme[0])}
-        <span class="text-xs font-medium text-base-content/60">{theme[0]}</span>
+        <span class="px-2 text-xs font-medium text-muted-foreground">{theme[0]}</span>
         {@render colors(theme)}
       {/each}
-    {/if}
-  </SettingGroup>
+    </ReaderSettingGroup>
+  </Accordion.Root>
 {:else}
   <SettingsSection title="Settings">{@render settings()}</SettingsSection>
   <SettingsSection title="Paragraph Mode">{@render paragraphMode()}</SettingsSection>
   <SettingsSection title="Control Bar">{@render controlBar()}</SettingsSection>
   <SettingsSection title="Anki">
     <SettingRow label="Audio Format">
-      <select class="select select-sm w-28" bind:value={sasayakiConfig.sasayakiAudioFormat} onchange={saveSasayakiConfig}>
-        <option value="mp3">MP3</option>
-        <option value="opus">Opus</option>
-      </select>
+      <SelectInput
+        aria-label="Audio Format"
+        class="w-28"
+        options={[
+          { label: 'MP3', value: 'mp3' },
+          { label: 'Opus', value: 'opus' }
+        ] as const}
+        bind:value={sasayakiConfig.sasayakiAudioFormat}
+        onValueChange={saveSasayakiConfig}
+      />
     </SettingRow>
   </SettingsSection>
   <SettingsSection title="Highlight">{@render highlightStyle()}</SettingsSection>

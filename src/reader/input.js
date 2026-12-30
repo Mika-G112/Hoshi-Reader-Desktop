@@ -120,7 +120,17 @@ window.hoshiInput = (function () {
     const range = clickLookup === 'right' ? secondaryRange : selectionRangeAt(e)
     if (range) {
       input.highlightRange = range.cloneRange()
-      post({ hoshi: 'selection-menu' })
+
+      const fragment = range.cloneContents()
+      fragment.querySelectorAll('rt, rp').forEach(el => el.remove())
+
+      post({
+        hoshi: 'selection-menu',
+        x: e.clientX,
+        y: e.clientY,
+        text: fragment.textContent ?? ''
+      })
+
       return
     }
     if (clickLookup === 'right') {

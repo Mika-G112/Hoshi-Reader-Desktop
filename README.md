@@ -6,10 +6,14 @@
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
 ![License](https://img.shields.io/github/license/Manhhao/Hoshi-Reader-Desktop)
 
-Desktop version of [Hoshi Reader](https://github.com/Manhhao/Hoshi-Reader) and [Hoshi Reader Android](https://github.com/HuangAntimony/Hoshi-Reader-Android), made using Tauri and Svelte.
+This fork of [Hoshi Reader Desktop](https://github.com/Manhhao/Hoshi-Reader-Desktop) redesigns the home screen and reading interface while keeping the original features.
+
+|                      Previous UI                      |                        Updated UI                        |
+| :---------------------------------------------------: | :------------------------------------------------------: |
+| ![Previous home screen](.github/screenshots/home.png) | ![Updated home screen](.github/screenshots/new/home.png) |
+|  ![Previous reader](.github/screenshots/reader.png)   |  ![Updated reader](.github/screenshots/new/reader.png)   |
+
 <p align="center">
-    <img src=".github/screenshots/home.png" width="49%" alt="home">
-    <img src=".github/screenshots/reader.png" width="49%" alt="reader">
     <img src=".github/screenshots/shelf.png" width="49%" alt="shelf">
     <img src=".github/screenshots/statistics.png" width="49%" alt="statistics">
     <img src=".github/screenshots/gallery.png" width="49%" alt="gallery">
@@ -44,7 +48,7 @@ Download the `.dmg` for macOS 15+ (Apple Silicon) or the `-setup.exe` for Window
 - [CMake](https://cmake.org/) 3.24+
 - A C++23 compiler
   - macOS: Xcode Command Line Tools
-  - Windows: Visual Studio with *Desktop development with C++ workload* and *C++ Clang tools for Windows*
+  - Windows: Visual Studio with _Desktop development with C++ workload_ and _C++ Clang tools for Windows_
 
 ### Run
 
@@ -73,27 +77,27 @@ Please open an issue [here](https://github.com/Manhhao/Hoshi-Reader-Desktop/issu
 
 ## Libraries
 
-| Name | License |
-| :--- | :--- |
-| [hoshidicts-rs](https://github.com/Manhhao/hoshidicts-rs) | GPL-3.0 |
-| [Tauri](https://github.com/tauri-apps/tauri) | Apache-2.0 / MIT |
-| [Svelte](https://github.com/sveltejs/svelte) | MIT |
-| [rbook](https://github.com/DevinSterling/rbook) | Apache-2.0 |
-| [mp3lame-encoder](https://github.com/DoumanAsh/mp3lame-encoder) | LGPL-3.0 |
-| [opus](https://github.com/SpaceManiac/opus-rs) | MIT / Apache-2.0 |
-| [ogg](https://github.com/RustAudio/ogg) | BSD-3-Clause |
-| [rubato](https://github.com/HEnquist/rubato) | MIT / Apache-2.0 |
-| [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) | MIT |
-| [daisyUI](https://github.com/saadeghi/daisyui) | MIT |
-| [Lucide](https://github.com/lucide-icons/lucide) | ISC |
+| Name                                                            | License          |
+| :-------------------------------------------------------------- | :--------------- |
+| [hoshidicts-rs](https://github.com/Manhhao/hoshidicts-rs)       | GPL-3.0          |
+| [Tauri](https://github.com/tauri-apps/tauri)                    | Apache-2.0 / MIT |
+| [Svelte](https://github.com/sveltejs/svelte)                    | MIT              |
+| [rbook](https://github.com/DevinSterling/rbook)                 | Apache-2.0       |
+| [mp3lame-encoder](https://github.com/DoumanAsh/mp3lame-encoder) | LGPL-3.0         |
+| [opus](https://github.com/SpaceManiac/opus-rs)                  | MIT / Apache-2.0 |
+| [ogg](https://github.com/RustAudio/ogg)                         | BSD-3-Clause     |
+| [rubato](https://github.com/HEnquist/rubato)                    | MIT / Apache-2.0 |
+| [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss)     | MIT              |
+| [daisyUI](https://github.com/saadeghi/daisyui)                  | MIT              |
+| [Lucide](https://github.com/lucide-icons/lucide)                | ISC              |
 
 ## Attribution
 
-| Name | Description | License |
-| :--- | :--- | :--- |
-| [Ankiconnect Android](https://github.com/KamWithK/AnkiconnectAndroid) | Implementation for local audio database | GPL-3.0 |
-| [Yomitan](https://github.com/yomidevs/yomitan) | Various stuff | GPL-3.0-or-later |
-| [@i_am_onizame](https://x.com/i_am_onizame/status/2074108413546807451) | Artwork | |
+| Name                                                                   | Description                             | License          |
+| :--------------------------------------------------------------------- | :-------------------------------------- | :--------------- |
+| [Ankiconnect Android](https://github.com/KamWithK/AnkiconnectAndroid)  | Implementation for local audio database | GPL-3.0          |
+| [Yomitan](https://github.com/yomidevs/yomitan)                         | Various stuff                           | GPL-3.0-or-later |
+| [@i_am_onizame](https://x.com/i_am_onizame/status/2074108413546807451) | Artwork                                 |                  |
 
 ## License
 

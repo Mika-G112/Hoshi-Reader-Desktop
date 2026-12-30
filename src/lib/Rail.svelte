@@ -1,22 +1,21 @@
 <script lang="ts">
   import { BookOpen, ChartLine, LibraryBig, Settings, Search, Upload } from '@lucide/svelte'
-  import Titlebar from './Titlebar.svelte'
   import type { AppView } from './types'
-  import Tooltip from './components/Tooltip.svelte'
   import Button from './components/Button.svelte'
+  import type { ClassValue } from 'svelte/elements'
 
   let {
     view,
     open,
     onImport,
-    onOpenChange,
-    onNavigate
+    onNavigate,
+    class: className
   }: {
     open: boolean
     view: AppView
     onImport: () => Promise<void>
-    onOpenChange: () => void
     onNavigate: (view: AppView) => void
+    class?: ClassValue
   } = $props()
 
   const destinations = [
@@ -27,47 +26,40 @@
   ] as const
 </script>
 
-<aside class={['flex w-14 shrink-0 flex-col bg-background py-2', open && 'border-r']}>
-  <Titlebar />
-
+<aside class={['flex w-14 shrink-0 flex-col bg-background py-2', className]}>
   <div class="flex h-full flex-col items-center justify-center">
-    <div
-      class="item-hover flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground"
-      onclick={onOpenChange}
-    >
-      <h2 class="text-lg font-medium">星</h2>
-    </div>
+    <div class="size-10"></div>
 
     <ul class="mt-auto flex flex-col items-center gap-1">
       {#each destinations as [id, label, Icon] (id)}
         <li>
-          <Tooltip tip={label}>
-            <Button
-              variant="ghost-primary"
-              class={['size-10', view === id && 'bg-primary-glass text-primary']}
-              onclick={() => onNavigate(id)}
-            >
-              <Icon class="size-4" />
-            </Button>
-          </Tooltip>
+          <Button
+            variant="ghost-primary"
+            class={['size-10', view === id && 'bg-primary-glass text-primary']}
+            onclick={() => onNavigate(id)}
+            tip={label}
+          >
+            <Icon class="size-4" />
+          </Button>
         </li>
       {/each}
       <li>
-        <Tooltip tip="Importbook">
-          <Button variant="default" class="size-10" onclick={onImport}>
-            <Upload class="size-4" />
-          </Button>
-        </Tooltip>
+        <Button tip="Importbook" variant="default" class="size-10" onclick={onImport}>
+          <Upload class="size-4" />
+        </Button>
       </li>
     </ul>
 
     <ul class="mt-auto">
       <li>
-        <Tooltip tip="Settings">
-          <Button variant="ghost-primary" class="size-10" onclick={() => onNavigate('settings')}>
-            <Settings class="size-4" />
-          </Button>
-        </Tooltip>
+        <Button
+          tip="Settings"
+          variant="ghost-primary"
+          class={['size-10', view === 'settings' && 'bg-primary-glass text-primary']}
+          onclick={() => onNavigate('settings')}
+        >
+          <Settings class="size-4" />
+        </Button>
       </li>
     </ul>
   </div>

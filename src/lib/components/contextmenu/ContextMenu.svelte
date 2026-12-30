@@ -1,32 +1,23 @@
 <script lang="ts">
-  import { ContextMenu, type ContextMenuRootProps } from 'bits-ui'
-  import type { Snippet } from 'svelte'
+  import { ContextMenu } from 'bits-ui'
   import { ignoreRightButton, ignoreContextMenu } from './utils'
 
-  type Props = ContextMenuRootProps & {
-    trigger?: Snippet<
-      [
-        {
-          props: Record<string, unknown>
-        }
-      ]
-    >
+  type Props = ContextMenu.RootProps & {
+    trigger?: NonNullable<ContextMenu.TriggerProps['child']>
+    contentProps?: ContextMenu.ContentProps
     class?: string
   }
 
-  let { open = $bindable(false), class: className, trigger, children, ...rest }: Props = $props()
+  let { open = $bindable(false), class: className, trigger, contentProps, children, ...rest }: Props = $props()
 </script>
 
 <ContextMenu.Root bind:open {...rest}>
   {#if trigger}
-    <ContextMenu.Trigger>
-      {#snippet child({ props })}
-        {@render trigger({ props })}
-      {/snippet}
-    </ContextMenu.Trigger>
+    <ContextMenu.Trigger child={trigger} />
   {/if}
   <ContextMenu.Portal>
     <ContextMenu.Content
+      {...contentProps}
       onpointerdowncapture={ignoreRightButton}
       onpointerupcapture={ignoreRightButton}
       oncontextmenucapture={ignoreContextMenu}

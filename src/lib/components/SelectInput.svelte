@@ -1,9 +1,9 @@
 <script lang="ts" generics="T extends string">
   import { Select } from 'bits-ui'
-  import { ChevronDown } from '@lucide/svelte'
-  import type { Snippet } from 'svelte'
+  import { ChevronDown, type LucideIcon } from '@lucide/svelte'
+  import type { Component, Snippet } from 'svelte'
 
-  type Option = { value: T; label: string | Snippet; disabled?: boolean }
+  type Option = { value: T; label: string | Snippet; disabled?: boolean; icon?: Component | LucideIcon }
 
   let {
     label,
@@ -45,7 +45,11 @@
 </script>
 
 {#snippet content(text: string | Snippet | undefined)}
-  {#if typeof text === 'string'}{text}{:else if text}{@render text()}{/if}
+  {#if typeof text === 'string'}
+    {text}
+  {:else if text}
+    {@render text()}
+  {/if}
 {/snippet}
 
 <Select.Root
@@ -63,12 +67,20 @@
   <Select.Trigger
     aria-label={ariaLabel}
     class={[
-      'group flex h-8 w-full items-center gap-2 rounded-xl bg-muted pr-2 pl-3 text-sm font-medium text-muted-foreground transition-colors select-none hover:bg-muted-foreground-glass disabled:opacity-50 data-[state=open]:bg-muted-foreground/20',
+      'group flex h-8 min-w-25 items-center gap-2 rounded-xl bg-muted pr-2 pl-3 text-sm font-medium text-muted-foreground transition-colors duration-150 ease-linear select-none hover:bg-muted-foreground/20 disabled:opacity-50 data-[state=open]:bg-muted-foreground/20',
+      label && 'w-full',
       className
     ]}
   >
-    {#if label}<span class="truncate">{@render content(label)}</span>{/if}
-    <span class={['truncate', label && 'ml-auto']}>{@render content(selected?.label ?? value)}</span>
+    {#if label}<span>{@render content(label)}</span>{/if}
+    <span class={['flex min-w-0 items-center', label && 'ml-auto max-w-1/2']}>
+      {#if selected?.icon}
+        <selected.icon class="mr-1" />
+      {/if}
+      <span class="truncate">
+        {@render content(selected?.label ?? value)}
+      </span>
+    </span>
     <ChevronDown
       strokeWidth={2.5}
       class={[
@@ -91,8 +103,11 @@
             value={option.value}
             label={items[i].label}
             disabled={option.disabled}
-            class="flex min-h-8 shrink-0 items-center rounded-lg px-2 py-1 text-sm font-medium text-muted-foreground outline-none data-disabled:opacity-40 data-highlighted:bg-muted data-selected:bg-muted data-selected:text-foreground"
+            class="item-hover-transition flex min-h-8 shrink-0 items-center rounded-lg px-2 py-1 text-sm font-medium text-muted-foreground outline-none data-disabled:opacity-40 data-highlighted:bg-muted-foreground-glass data-highlighted:text-foreground data-selected:bg-muted-foreground-glass data-selected:text-foreground"
           >
+            {#if option.icon}
+              <option.icon class="mr-1" />
+            {/if}
             {@render content(option.label)}
           </Select.Item>
         {/each}

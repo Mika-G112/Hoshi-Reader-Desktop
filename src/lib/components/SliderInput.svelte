@@ -5,11 +5,11 @@
     max = 1,
     step = 0.01,
     defaultValue,
+    onRelease,
     value = $bindable(defaultValue ?? min),
     formatValue,
     onValueChange,
     disabled = false,
-    'aria-label': ariaLabel,
     class: className
   }: {
     label?: string
@@ -18,10 +18,10 @@
     step?: number
     value?: number
     defaultValue?: number
+    onRelease?: () => void
     formatValue?: (value: number) => string
     onValueChange?: (value: number) => void
     disabled?: boolean
-    'aria-label'?: string
     class?: string
   } = $props()
 
@@ -35,6 +35,7 @@
   let valueWidth = $state(0)
   let drag = $state<number>()
   let stretch = $state(0)
+  let changed = $state(false)
   let start: { id: number; x: number; y: number; rect: DOMRect } | undefined
 
   const fraction = $derived(drag ?? (range > 0 ? clamp((value - min) / range) : 0))
@@ -51,8 +52,15 @@
 
   function change(next: number) {
     if (next === value || disabled) return
+
     value = next
     onValueChange?.(next)
+
+    if (start) {
+      changed = true
+    } else {
+      onRelease?.()
+    }
   }
 
   function update(position: number) {
@@ -64,10 +72,15 @@
     start = undefined
     drag = undefined
     stretch = 0
+
+    if (changed) {
+      changed = false
+      onRelease?.()
+    }
   }
 </script>
 
-<div bind:clientWidth={width} class={['group relative h-9 w-full select-none', disabled && 'opacity-50', className]}>
+<div bind:clientWidth={width} class={['group relative h-8 w-full select-none', disabled && 'opacity-50', className]}>
   <div
     aria-hidden="true"
     class={[
@@ -85,7 +98,7 @@
     {/each}
     <span
       class={[
-        'absolute inset-y-0 left-0 bg-muted-foreground/10 group-focus-within:bg-muted-foreground/20 group-hover:bg-muted-foreground/20',
+        'absolute inset-y-0 left-0 bg-muted-foreground/10 group-focus-within:bg-muted-foreground/20 group-hover:bg-muted-foreground/15',
         drag === undefined && 'motion-safe:transition-[width,background-color] motion-safe:duration-200'
       ]}
       style:width={fraction * 100 + '%'}
@@ -110,7 +123,7 @@
     {step}
     {value}
     disabled={disabled || range <= 0 || step <= 0}
-    aria-label={ariaLabel ?? label}
+    aria-label={label}
     aria-valuetext={display}
     class="absolute inset-0 m-0 size-full cursor-pointer touch-none opacity-0 disabled:cursor-not-allowed"
     oninput={event => change(event.currentTarget.valueAsNumber)}

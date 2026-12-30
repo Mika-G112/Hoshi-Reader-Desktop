@@ -2,35 +2,40 @@
   import { Tooltip } from 'bits-ui'
   import type { Snippet } from 'svelte'
 
-  let {
-    tip,
-    side = 'right',
-    children
-  }: {
+  type Props = Tooltip.RootProps & {
+    trigger?: NonNullable<Tooltip.TriggerProps['child']>
     tip: string
     side?: 'top' | 'right' | 'bottom' | 'left'
-    children: Snippet
-  } = $props()
+    class?: string
+    children?: Snippet
+  }
+
+  let { tip, side = 'right', trigger, children, class: className }: Props = $props()
 </script>
 
-<Tooltip.Provider delayDuration={500}>
-  <Tooltip.Root>
-    <Tooltip.Trigger>
-      {@render children()}
-    </Tooltip.Trigger>
-    <Tooltip.Portal>
-      <Tooltip.Content
-        {side}
-        class={[
-          'z-50 rounded-md bg-glass px-3 py-1.5 ml-1',
-          'text-sm text-foreground shadow backdrop-blur-lg',
-          'data-[state=delayed-open]:animate-tooltip-in',
-          'data-[state=instant-open]:animate-tooltip-in',
-          'data-[state=closed]:animate-tooltip-out'
-        ]}
-      >
+<Tooltip.Root>
+  <Tooltip.Trigger child={trigger} />
+
+  <Tooltip.Portal>
+    <Tooltip.Content
+      {side}
+      sideOffset={4}
+      collisionPadding={8}
+      class={[
+        'z-50 rounded-md bg-glass px-3 py-1.5',
+        'max-w-[min(20rem,var(--bits-tooltip-content-available-width,100vw),calc(100vw-16px))]',
+        'text-sm wrap-anywhere whitespace-normal text-foreground shadow backdrop-blur-lg',
+        'data-[state=delayed-open]:animate-tooltip-in',
+        'data-[state=instant-open]:animate-tooltip-in',
+        'data-[state=closed]:animate-tooltip-out',
+        className
+      ]}
+    >
+      {#if children}
+        {@render children()}
+      {:else}
         {tip}
-      </Tooltip.Content>
-    </Tooltip.Portal>
-  </Tooltip.Root>
-</Tooltip.Provider>
+      {/if}
+    </Tooltip.Content>
+  </Tooltip.Portal>
+</Tooltip.Root>

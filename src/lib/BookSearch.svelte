@@ -1,63 +1,110 @@
 <script lang="ts">
-  import { invoke } from "@tauri-apps/api/core";
-  import { Search } from "@lucide/svelte";
-  import type { BookSearchResult } from "./types";
+  import { invoke } from '@tauri-apps/api/core'
+  import { Search, X } from '@lucide/svelte'
+  import type { BookSearchResult } from './types'
+  import Button from './components/Button.svelte'
 
-  let { id, positionLabel, onJump }: {
-    id: string;
-    positionLabel: (character: number) => string;
-    onJump: (result: BookSearchResult) => void;
-  } = $props();
+  let {
+    id,
+    positionLabel,
+    onJump
+  }: {
+    id: string
+    positionLabel: (character: number) => string
+    onJump: (result: BookSearchResult) => void
+  } = $props()
 
-  let input = $state("");
-  let query = $state("");
-  let results = $state<BookSearchResult[] | null>(null);
-  let error = $state("");
-  let searchInput: HTMLInputElement;
+  let input = $state('')
+  let query = $state('')
+  let results = $state<BookSearchResult[] | null>(null)
+  let error = $state('')
+  let searchInput: HTMLInputElement
 
   export function focus() {
-    searchInput.focus();
-    searchInput.select();
+    searchInput.focus()
+    searchInput.select()
   }
 
   $effect(() => {
-    const currentQuery = query;
-    results = null;
-    error = "";
-    if (!currentQuery) return;
-    let cancelled = false;
-    invoke<BookSearchResult[]>("search_book", { id, query: currentQuery }).then((found) => {
-      if (!cancelled) results = found;
-    }).catch((e) => {
-      if (!cancelled) error = String(e);
-    });
-    return () => { cancelled = true; };
-  });
+    const currentQuery = query
+    results = null
+    error = ''
+    if (!currentQuery) return
+    let cancelled = false
+    invoke<BookSearchResult[]>('search_book', { id, query: currentQuery })
+      .then(found => {
+        if (!cancelled) results = found
+      })
+      .catch(e => {
+        if (!cancelled) error = String(e)
+      })
+    return () => {
+      cancelled = true
+    }
+  })
 </script>
 
-<form class="flex gap-2 p-4" onsubmit={(e) => { e.preventDefault(); query = input.trim(); }}>
-  <input type="search" class="input input-sm min-w-0 flex-1" placeholder="Search book" bind:value={input} bind:this={searchInput} oninput={(e) => { if (!e.currentTarget.value) query = ""; }} />
-  <button class="btn btn-ghost btn-sm btn-square" title="Search"><Search class="size-4" /></button>
+<form
+  class="flex border-b border-muted-foreground-glass p-1.5"
+  onsubmit={e => {
+    e.preventDefault()
+    query = input.trim()
+  }}
+>
+  <Button class="mr-1 size-6 text-muted-foreground hover:text-foreground" variant="glass" title="Search">
+    <Search class="size-4" />
+  </Button>
+  <input
+    class="flex-1 text-sm"
+    placeholder="Search book"
+    bind:value={input}
+    bind:this={searchInput}
+    oninput={e => {
+      if (!e.currentTarget.value) query = ''
+    }}
+  />
+  {#if input}
+    <Button
+      class="mr-1 size-6 text-muted-foreground hover:text-foreground"
+      variant="glass"
+      title="Search"
+      onclick={() => {
+        input = ''
+        query = ''
+      }}
+    >
+      <X class="size-4" />
+    </Button>
+  {/if}
 </form>
 
 {#if query}
-  <div class="min-h-0 flex-1 overflow-y-auto">
+  <div class="scroll-fade-b-4 scroll-fade-t-4 min-h-0 flex-1 scroll-fade-y overflow-y-auto">
     {#if error}
-      <p class="select-text px-4 py-3 text-sm text-error">{error}</p>
+      <p class="text-error px-4 py-3 text-sm select-text">{error}</p>
     {:else if results === null}
       <div class="flex justify-center p-6"><span class="loading loading-spinner loading-sm"></span></div>
     {:else if results.length === 0}
-      <p class="px-4 py-6 text-center text-sm text-base-content/60">No Results for “{query}”</p>
+      <p class="px-4 py-6 text-center text-sm text-muted-foreground">No Results for “{query}”</p>
     {:else}
-      <ul>
+      <ul class="my-1.5 flex flex-col gap-0.5">
         {#each results as result, i (i)}
-          <li>
-            <button class="flex w-full flex-col gap-2 px-4 py-3 text-left hover:bg-base-200" onclick={() => onJump(result)}>
-              <span class="text-sm">{result.prefix}<strong>{result.matched}</strong>{result.suffix}</span>
-              <span class="flex w-full justify-between gap-2 text-xs text-base-content/60">
-                <span class="truncate">{result.chapter}</span><span>{positionLabel(result.character)}</span>
+          <li class="px-1.5">
+            <Button
+              variant="glass"
+              class="flex w-full flex-col items-start px-2 py-1.5 text-left"
+              onclick={() => onJump(result)}
+            >
+              <span class="text-sm">
+                {result.prefix}
+                <span class="bg-primary text-primary-foreground">{result.matched}</span>
+                {result.suffix}
               </span>
-            </button>
+              <span class="mt-0.5 flex w-full justify-between gap-2 text-xs text-muted-foreground">
+                <span class="truncate">{result.chapter}</span>
+                <span>{positionLabel(result.character)}</span>
+              </span>
+            </Button>
           </li>
         {/each}
       </ul>

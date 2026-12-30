@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getCurrentWindow } from '@tauri-apps/api/window'
-  import { isMac } from './platform'
+  import { isMac, isWindows } from './platform'
 
   let { class: className }: { class?: string } = $props()
 

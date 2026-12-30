@@ -72,11 +72,7 @@
       {/snippet}
       {#await getMarkItems() then items}
         {#each items as item (item.id)}
-          <ContextMenuItem
-            onSelect={item.action}
-            disabled={item.enabled === false}
-            class="data-disabled:pointer-events-none data-disabled:opacity-50"
-          >
+          <ContextMenuItem onSelect={item.action} disabled={item.enabled === false}>
             {item.text}
           </ContextMenuItem>
         {/each}

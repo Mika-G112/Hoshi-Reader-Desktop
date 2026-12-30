@@ -28,6 +28,8 @@
     Plus,
     RotateCcw,
     Search,
+    SlidersHorizontal,
+    X,
     Trash2,
     UserPen,
     ChevronRight,
@@ -38,7 +40,7 @@
   import PageHeader from './PageHeader.svelte'
   import ReadingOverview from './ReadingOverview.svelte'
   import Titlebar from './Titlebar.svelte'
-  import ViewMenu from './ViewMenu.svelte'
+  import BooksSettingsMenu from './BooksSettingsMenu.svelte'
   import { series } from './series'
   import {
     resetSeriesOrder,
@@ -105,7 +107,7 @@
   }: {
     books: BookMetadata[]
     library: BookMetadata[]
-    source: ShelfSource
+    source: ShelfSource | { kind: 'search' }
     onImport: () => void
     onOpen: (id: string, skipSyncOnOpen?: boolean) => void
     onDelete: (id: string) => Promise<void>
@@ -180,6 +182,14 @@
   }
 
   let query = $state('')
+  let searchInput = $state<HTMLInputElement>()
+  let scrollContainer: HTMLElement | undefined
+
+  function updateQuery(value: string) {
+    if (isSelecting) clearSelection()
+    query = value
+    scrollContainer?.scrollTo(0, 0)
+  }
 
   const visibleBooks = $derived.by(() => {
     const needle = query.trim().toLowerCase()
@@ -190,17 +200,21 @@
   })
 
   const gap = 20
-  const padding = 20
+  const padding = 10
 
   let shelfWidth = $state(0)
   let shelfHeight = $state(0)
   let scrollTop = $state(0)
 
   function trackScroll(node: HTMLElement) {
+    scrollContainer = node
     const update = () => (scrollTop = node.scrollTop)
     update()
     node.addEventListener('scroll', update)
-    return () => node.removeEventListener('scroll', update)
+    return () => {
+      node.removeEventListener('scroll', update)
+      if (scrollContainer === node) scrollContainer = undefined
+    }
   }
 
   const columns = $derived(
@@ -703,14 +717,12 @@
       {/snippet}
       <DropdownMenuGroup items={moveItems(selectedIds)}>
         {#snippet item({ text, action })}
-          <Button class="h-8 w-full justify-start px-2 text-sm select-none" variant="glass" onclick={action}>
+          <DropdownMenuItem class="h-8 w-full justify-start px-2 text-sm select-none" onSelect={action}>
             {text}
-          </Button>
+          </DropdownMenuItem>
         {/snippet}
-        <DropdownMenuItem
-          class="mt-1 border-t border-muted-foreground-glass pt-1"
-          onclick={() => openNewShelf(selectedIds)}
-        >
+        <div class="my-1 h-px w-full bg-muted-foreground-glass"></div>
+        <DropdownMenuItem class="border-muted-foreground-glass" onSelect={() => openNewShelf(selectedIds)}>
           New Shelf…
         </DropdownMenuItem>
       </DropdownMenuGroup>
@@ -730,11 +742,7 @@
       {#await markItems(selectedBooks) then items}
         <DropdownMenuGroup>
           {#each items as item (item.id)}
-            <DropdownMenuItem
-              disabled={item.enabled === false}
-              class="data-disabled:pointer-events-none data-disabled:opacity-50"
-              onSelect={item.action}
-            >
+            <DropdownMenuItem disabled={item.enabled === false} onSelect={item.action}>
               {item.text}
             </DropdownMenuItem>
           {/each}
@@ -1002,14 +1010,69 @@
   </tr>
 {/snippet}
 
-<div class="@container flex h-full flex-col bg-background" onscrollcapture={() => (activeBookMenuId = null)}>
+<div
+  class={['@container flex h-full scroll-fade-y flex-col bg-background', source.kind !== 'search' && 'pt-8']}
+  onscrollcapture={() => (activeBookMenuId = null)}
+>
   {#if isSelecting}
     {@render selectionBar()}
   {/if}
 
-  <Titlebar class="bg-background" />
+  {#if source.kind === 'search'}
+    <PageHeader title="Search">
+      <div class="mt-1 flex gap-1.5">
+        <div
+          class="flex h-8 min-w-0 flex-1 items-center rounded-xl border px-2 focus-within:ring focus-within:ring-primary"
+        >
+          <Search class="size-4.5 shrink-0 text-muted-foreground" />
+          <input
+            bind:this={searchInput}
+            bind:value={() => query, updateQuery}
+            {@attach node => {
+              node.focus()
+            }}
+            class="min-w-0 flex-1 pl-1"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            aria-label="Search by title or author"
+          />
+          {#if query}
+            <button
+              type="button"
+              class="ml-auto"
+              aria-label="Clear search"
+              onmousedown={e => e.preventDefault()}
+              onclick={() => {
+                updateQuery('')
+                searchInput?.focus()
+              }}
+            >
+              <X class="size-4.5 text-muted-foreground hover:text-foreground" />
+            </button>
+          {/if}
+        </div>
+        <BooksSettingsMenu contentProps={{ align: 'end', alignOffset: 12, sideOffset: 8 }}>
+          {#snippet trigger({ props })}
+            <Button
+              {...props}
+              variant="outline"
+              class="size-8 shrink-0 text-muted-foreground"
+              aria-label="Books Settings"
+            >
+              <SlidersHorizontal class="size-4" />
+            </Button>
+          {/snippet}
+        </BooksSettingsMenu>
+      </div>
+    </PageHeader>
+  {:else}
+    <Titlebar class="bg-background" />
+  {/if}
 
-  {#if source.kind === 'home' && library.length > 0}
+  {#if source.kind === 'search' && !query.trim()}
+    <div class="flex-1"></div>
+  {:else if source.kind === 'home' && library.length > 0}
     <ReadingOverview
       {books}
       {library}
@@ -1023,10 +1086,10 @@
     <div class="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-sm text-muted-foreground">
       No Books
       {#if source.kind === 'home'}
-        <button class="btn btn-neutral btn-sm" onclick={onImport}>
+        <Button class="h-7 w-24 shrink-0 px-2" onclick={onImport}>
           <Plus class="size-4" />
           Import
-        </button>
+        </Button>
       {/if}
     </div>
   {:else if visibleBooks.length === 0}
@@ -1111,9 +1174,13 @@
 
   <Toast bind:this={toast} />
 
+  {#snippet dialogTitle(title: string, props: Record<string, unknown>)}
+    <h3 {...props} class="mb-2 text-center text-base font-semibold">{title}</h3>
+  {/snippet}
+
   <Dialog bind:open={newShelfDialogOpen} class="max-w-85 p-4 sm:max-w-85!" showCloseButton={false}>
-    {#snippet title()}
-      <h3 class="mb-2 text-center">New Shelf</h3>
+    {#snippet title({ props })}
+      {@render dialogTitle('New Shelf', props)}
     {/snippet}
     <div>
       <input
@@ -1132,8 +1199,8 @@
   </Dialog>
 
   <Dialog bind:open={renameDialogOpen} class="max-w-85 p-4 sm:max-w-85!" showCloseButton={false}>
-    {#snippet title()}
-      <h3 class="mb-2 text-center">Rename</h3>
+    {#snippet title({ props })}
+      {@render dialogTitle('Rename', props)}
     {/snippet}
     <div>
       <input
@@ -1152,8 +1219,8 @@
   </Dialog>
 
   <Dialog bind:open={authorDialogOpen} class="max-w-85 p-4 sm:max-w-85!" showCloseButton={false}>
-    {#snippet title()}
-      <h3 class="mb-2 text-center">Edit Author</h3>
+    {#snippet title({ props })}
+      {@render dialogTitle('Edit Author', props)}
     {/snippet}
     <div>
       <input
@@ -1172,8 +1239,8 @@
   </Dialog>
 
   <Dialog bind:open={seriesDialogOpen} class="max-w-85 p-4 sm:max-w-85!" showCloseButton={false}>
-    {#snippet title()}
-      <h3 class="mb-2 text-center">Edit Series</h3>
+    {#snippet title({ props })}
+      {@render dialogTitle('Edit Series', props)}
     {/snippet}
     <div>
       <input
@@ -1237,8 +1304,8 @@
   />
 
   <Dialog bind:open={completionDialogOpen} class="max-w-100 p-4 sm:max-w-100!" showCloseButton={false}>
-    {#snippet title()}
-      <h3 class="mb-2 text-center">Mark as Read</h3>
+    {#snippet title({ props })}
+      {@render dialogTitle('Mark as Read', props)}
     {/snippet}
     <div class="flex flex-col">
       {#if completionBooks.length === 1}
@@ -1271,6 +1338,7 @@
         {#if completionSize !== null}
           <div class="flex flex-col">
             <SettingToggle
+              variant="switch"
               label={completionBooks.length === 1 ? 'Delete EPUB' : 'Delete EPUBs'}
               bind:checked={completionRemove}
               onchange={() => {}}
@@ -1281,7 +1349,7 @@
           </div>
         {/if}
 
-        <SettingToggle label="Unknown Date" bind:checked={completionUnknown} onchange={() => {}} />
+        <SettingToggle variant="switch" label="Unknown Date" bind:checked={completionUnknown} onchange={() => {}} />
         {#if !completionUnknown}
           <div class="flex items-center justify-between gap-3 text-sm">
             Completion Date

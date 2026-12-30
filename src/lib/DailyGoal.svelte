@@ -80,109 +80,119 @@
 
 <svelte:window onscrollcapture={() => (hoveredDay = null)} onresize={() => (hoveredDay = null)} />
 
-<div class="card border-base-300 border bg-base-100">
-  <div class="card-body gap-4 p-4">
-    <div class="flex flex-wrap items-center justify-center gap-x-8 gap-y-5">
-      <GoalGauge {model} />
+<div class="flex flex-1 flex-col justify-around gap-4">
+  <div class="flex flex-col items-center gap-4 @[33rem]/goal:flex-row">
+    <GoalGauge {model} />
 
-      <div
-        class="rounded-box border-base-300 [&>*]:border-base-300 grid min-w-[19rem] flex-1 grid-cols-2 border [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(odd)]:border-e"
-      >
-        <div class="flex flex-col px-4 py-3">
-          <span class="text-xs text-muted-foreground">Current Streak</span>
-          <span class="text-lg font-medium tabular-nums">{streak.current.count} days</span>
-          {#if streak.current.count > 0}
-            <span class="text-xs text-muted-foreground tabular-nums">
-              since {streakDate(streak.current.from)}
-            </span>
-          {/if}
-        </div>
-        <div class="flex flex-col px-4 py-3">
-          <span class="text-xs text-muted-foreground">Longest Streak</span>
-          <span class="text-lg font-medium tabular-nums">{streak.longest.count} days</span>
-          {#if streak.longest.count > 0}
-            <span class="text-xs text-muted-foreground tabular-nums">
-              {streak.longest.from === streak.longest.to
-                ? streakDate(streak.longest.from)
-                : `${streakDate(streak.longest.from)} – ${streakDate(streak.longest.to)}`}
-            </span>
-          {/if}
-        </div>
-        <div class="flex flex-col px-4 py-3">
-          <span class="text-xs text-muted-foreground">Days Met</span>
-          <span class="text-lg font-medium tabular-nums">{model.goalDates.length} days</span>
+    <div class="grid w-full min-w-0 flex-1 grid-cols-2 gap-y-4 text-center [&>*:nth-child(odd)]:border-r">
+      <div class="flex flex-col gap-0.5 px-1">
+        <span class="text-xs text-muted-foreground">Current Streak</span>
+        <span class="text-base font-semibold tabular-nums"
+          >{streak.current.count} {streak.current.count === 1 ? 'day' : 'days'}</span
+        >
+        {#if streak.current.count > 0}
           <span class="text-xs text-muted-foreground tabular-nums">
-            of {model.days.length} days read
+            since {streakDate(streak.current.from)}
           </span>
-        </div>
-        <div class="flex flex-col px-4 py-3">
-          <span class="text-xs text-muted-foreground">Best Day</span>
-          <span class="text-lg font-medium tabular-nums">{bestValue}</span>
-          {#if best}
-            <span class="text-xs text-muted-foreground tabular-nums">{streakDate(best.dateKey)}</span>
-          {/if}
-        </div>
+        {/if}
+      </div>
+      <div class="flex flex-col gap-0.5 px-1">
+        <span class="text-xs text-muted-foreground">Longest Streak</span>
+        <span class="text-base font-semibold tabular-nums"
+          >{streak.longest.count} {streak.longest.count === 1 ? 'day' : 'days'}</span
+        >
+        {#if streak.longest.count > 0}
+          <span class="text-xs text-muted-foreground tabular-nums">
+            {streak.longest.from === streak.longest.to
+              ? streakDate(streak.longest.from)
+              : `${streakDate(streak.longest.from)} – ${streakDate(streak.longest.to)}`}
+          </span>
+        {/if}
+      </div>
+      <div class="flex flex-col gap-0.5 px-1">
+        <span class="text-xs text-muted-foreground">Days Met</span>
+        <span class="text-base font-semibold tabular-nums"
+          >{model.goalDates.length} {model.goalDates.length === 1 ? 'day' : 'days'}</span
+        >
+        <span class="text-xs text-muted-foreground tabular-nums">
+          of {model.days.length}
+          {model.days.length === 1 ? 'day' : 'days'} read
+        </span>
+      </div>
+      <div class="flex flex-col gap-0.5 px-1">
+        <span class="text-xs text-muted-foreground">Best Day</span>
+        <span class="text-base font-semibold tabular-nums">{bestValue}</span>
+        {#if best}
+          <span class="text-xs text-muted-foreground tabular-nums">{streakDate(best.dateKey)}</span>
+        {/if}
       </div>
     </div>
+  </div>
 
-    <div class="divider my-0"></div>
+  <div class="border-t"></div>
 
-    <div class="flex items-start gap-2">
-      <div class="grid shrink-0 gap-[3px] pt-[19px]" style="grid-template-rows: repeat(7, 0.625rem)">
-        {#each weekdayLabels as label, i (i)}
-          <span class="text-base-content/60 text-[10px] leading-[0.625rem]">{label}</span>
+  <div class="flex items-start gap-2">
+    <div class="grid shrink-0 gap-[3px] pt-[19px]" style="grid-template-rows: repeat(7, 0.625rem)">
+      {#each weekdayLabels as label, i (i)}
+        <span class="text-muted-foreground text-[10px] leading-[0.625rem]">{label}</span>
+      {/each}
+    </div>
+    <div class="min-w-0 flex-1 overflow-x-auto px-0.5 pt-0.5 pb-1">
+      <div class="mb-[3px] grid w-max gap-[3px]" style="grid-template-columns: {columns}">
+        {#each weeks as week, index (week.key)}
+          <span class="text-muted-foreground h-[14px] text-[10px] leading-[14px] whitespace-nowrap">
+            {index === 0 && weeks[1]?.month ? '' : (week.month ?? '')}
+          </span>
         {/each}
       </div>
-      <div class="min-w-0 flex-1 overflow-x-auto px-0.5 pt-0.5 pb-1">
-        <div class="mb-[3px] grid w-max gap-[3px]" style="grid-template-columns: {columns}">
-          {#each weeks as week (week.key)}
-            <span class="text-base-content/60 h-[14px] text-[10px] leading-[14px] whitespace-nowrap">
-              {week.month ?? ''}
-            </span>
-          {/each}
-        </div>
-        <div
-          class="grid w-max grid-flow-col gap-[3px]"
-          style="grid-template-columns: {columns}; grid-template-rows: repeat(7, 0.625rem)"
-        >
-          {#each cells as key (key)}
-            {#if key > model.today}
-              <span></span>
-            {:else}
-              {@const day = model.day(key)}
-              <span
-                class="size-2.5 rounded-[2.5px] {model.goalMet(day)
-                  ? 'bg-primary'
-                  : day
-                    ? 'border border-primary'
-                    : 'bg-base-content/10'} {key === model.today
-                  ? 'outline-base-content outline outline-offset-1'
-                  : ''}"
-                onpointerenter={event => showDayTooltip(event, key)}
-                onpointerleave={() => (hoveredDay = null)}
-              ></span>
-            {/if}
-          {/each}
-        </div>
+      <div
+        class="grid w-max grid-flow-col gap-[3px]"
+        style="grid-template-columns: {columns}; grid-template-rows: repeat(7, 0.625rem)"
+      >
+        {#each cells as key (key)}
+          {#if key > model.today}
+            <span></span>
+          {:else}
+            {@const day = model.day(key)}
+            <span
+              class="size-2.5 rounded-[2.5px] {model.goalMet(day)
+                ? 'bg-primary'
+                : day
+                  ? 'border border-primary'
+                  : 'bg-muted'} {key === model.today ? 'outline-foreground outline outline-offset-1' : ''}"
+              role="img"
+              aria-label={dayMonthYear.format(keyToDate(key)) +
+                ' · ' +
+                formatUnits(day?.readingTime ?? 0) +
+                ' · ' +
+                formatNumber(day?.charactersRead ?? 0) +
+                ' characters'}
+              onpointerenter={event => showDayTooltip(event, key)}
+              onpointerleave={() => (hoveredDay = null)}
+            ></span>
+          {/if}
+        {/each}
       </div>
     </div>
+  </div>
 
-    <div class="text-base-content/60 flex items-center gap-3.5 text-xs">
-      <span class="flex items-center gap-1.5">
-        <span class="size-2.5 rounded-[2.5px] border border-primary"></span>Read
-      </span>
-      <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-[2.5px] bg-primary"></span>Goal met</span>
-    </div>
+  <div class="text-muted-foreground flex items-center gap-3.5 text-xs">
+    <span class="flex items-center gap-1.5">
+      <span class="size-2.5 rounded-[2.5px] border border-primary"></span>Read
+    </span>
+    <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-[2.5px] bg-primary"></span>Goal met</span>
   </div>
 </div>
 
 {#if hoveredDay}
   {@const day = model.day(hoveredDay.key)}
   <div
-    class="rounded-field bg-neutral text-neutral-content pointer-events-none fixed z-50 flex w-48 flex-col gap-1 px-3 py-2 text-xs shadow-md"
+    role="tooltip"
+    class="pointer-events-none fixed z-50 flex w-48 flex-col gap-1 rounded-xl bg-glass px-3 py-2 text-xs text-foreground shadow backdrop-blur-lg"
     style:left="{hoveredDay.x}px"
     style:top="{hoveredDay.y}px"
-    style:transform={hoveredDay.below ? 'translateX(-50%)' : 'translate(-50%, -100%)'}
+    style:translate={hoveredDay.below ? '-50% 0' : '-50% -100%'}
+    style:transform-origin={hoveredDay.below ? 'top' : 'bottom'}
   >
     <span class="font-semibold">{dayMonthYear.format(keyToDate(hoveredDay.key))}</span>
     <span>{formatUnits(day?.readingTime ?? 0)}, {day?.charactersRead ?? 0} characters</span>

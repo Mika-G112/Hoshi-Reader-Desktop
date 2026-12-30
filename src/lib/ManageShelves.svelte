@@ -8,6 +8,7 @@
   import Toast from './Toast.svelte'
   import Dialog from './components/Dialog.svelte'
   import AlertDialog from './components/AlertDialog.svelte'
+  import Switch from './components/Switch.svelte'
 
   let { onRename }: { onRename: (name: string, newName: string) => void } = $props()
 
@@ -78,19 +79,28 @@
 
 <Dialog class="p-4">
   {#snippet trigger({ props })}
-    <Button variant="ghost" class="size-6" {...props}>
+    <Button {...props} variant="ghost" class="size-6">
       <FolderCog class="size-4" />
     </Button>
   {/snippet}
 
-  {#snippet title()}
-    <h3 class="mb-2 text-center">Manage Shelves</h3>
+  {#snippet title({ props })}
+    <h3 {...props} class="mb-2 text-center text-base font-semibold">Manage Shelves</h3>
   {/snippet}
   <div class="flex flex-col">
     <div>
-      <SettingToggle label="Series Shelves" bind:checked={shellConfig.showSeries} onchange={saveShellConfig} />
-      <SettingToggle label="Author Shelves" bind:checked={shellConfig.showAuthors} onchange={saveShellConfig} />
-      <SettingToggle label="Completed Shelf" bind:checked={shellConfig.showCompleted} onchange={saveShellConfig} />
+      <div class="flex h-8 items-center justify-between px-0.5">
+        <span class="text-sm">Series Shelves</span>
+        <Switch bind:checked={shellConfig.showSeries} onchange={saveShellConfig} />
+      </div>
+      <div class="flex h-8 items-center justify-between px-0.5">
+        <span class="text-sm">Author Shelves</span>
+        <Switch bind:checked={shellConfig.showAuthors} onchange={saveShellConfig} />
+      </div>
+      <div class="flex h-8 items-center justify-between px-0.5">
+        <span class="text-sm">Completed Shelf</span>
+        <Switch bind:checked={shellConfig.showCompleted} onchange={saveShellConfig} />
+      </div>
     </div>
 
     <div class="mt-2 flex flex-col gap-2">
@@ -110,8 +120,8 @@
             {@const hidden = shellConfig.hiddenShelves.includes(shelf.name)}
             <li
               class={[
-                'flex h-12 w-full items-center border-b px-2 last:border-none',
-                sort.index === index && 'opacity-50'
+                'flex h-12 w-full items-center border-b px-2',
+                sort.index === index ? 'scale-95 rounded-lg border opacity-60 transition' : 'last:border-none'
               ]}
             >
               <div class="flex items-center gap-2">
@@ -154,8 +164,8 @@
 </Dialog>
 
 <Dialog bind:open={renameDialogOpen} class="max-w-85 p-4 sm:max-w-85!" showCloseButton={false}>
-  {#snippet title()}
-    <h3 class="mb-2 text-center">Rename Shelf</h3>
+  {#snippet title({ props })}
+    <h3 {...props} class="mb-2 text-center text-base font-semibold">Rename Shelf</h3>
   {/snippet}
   <div>
     <input
@@ -174,8 +184,8 @@
 </Dialog>
 
 <Dialog bind:open={addDialogOpen} class="max-w-85 p-4 sm:max-w-85!" showCloseButton={false}>
-  {#snippet title()}
-    <h3 class="mb-2 text-center">Add Shelf</h3>
+  {#snippet title({ ...props })}
+    <h3 {...props} class="mb-2 text-center text-base font-semibold">Add Shelf</h3>
   {/snippet}
   <div class="flex flex-col gap-2">
     <input

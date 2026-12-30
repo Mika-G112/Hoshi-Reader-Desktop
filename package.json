@@ -20,7 +20,6 @@
     "@tsconfig/svelte": "^5.0.8",
     "@types/node": "^24.19.2",
     "bits-ui": "^2.24.1",
-    "daisyui": "^5.7.50",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "svelte": "^5.57.3",

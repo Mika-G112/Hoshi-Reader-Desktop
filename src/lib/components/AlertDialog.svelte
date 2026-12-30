@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Trash2, TriangleAlert } from '@lucide/svelte'
+  import { TriangleAlert } from '@lucide/svelte'
   import type { Snippet } from 'svelte'
   import Dialog from './Dialog.svelte'
   import Button from './Button.svelte'

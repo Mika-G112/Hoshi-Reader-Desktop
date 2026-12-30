@@ -149,6 +149,12 @@
         align-items: center !important;
         justify-content: center !important;
       }
+      html.hoshi-image-page body > svg {
+        pointer-events: none;
+      }
+      html.hoshi-image-page body > svg image {
+        pointer-events: auto;
+      }
       ${spread ? imageSideCss(vertical ? half : side, vertical ? side : half) : ""}
       html.hoshi-image-page.hoshi-image-wide body {
         padding-left: ${side} !important;
@@ -424,37 +430,6 @@
     const target = r.alignToPage(ctx, anchor);
     window.lastPageScroll = target;
     r.setScrollOffset(ctx, target);
-    showAnchorMarker(node);
-  }
-
-  function showAnchorMarker(node) {
-    if (!node) return;
-    let container = node;
-    if (container.parentElement) {
-      container = container.parentElement.closest("p") || container.parentElement;
-    }
-    const paraRange = document.createRange();
-    paraRange.selectNode(container);
-    const paraRect = paraRange.getBoundingClientRect();
-    const range = document.createRange();
-    range.setStart(node, 0);
-    range.setEnd(node, Math.min(1, node.textContent.length));
-    const rect = r.getRect(range);
-    if (!rect || (rect.width === 0 && rect.height === 0)) return;
-    const bodyStyle = window.getComputedStyle(document.body);
-    parent.postMessage(
-      {
-        hoshi: "marker",
-        x: vertical ? paraRect.right : paraRect.left,
-        y: (rect.top + rect.bottom) / 2,
-        inset: parseFloat(vertical ? bodyStyle.paddingTop : bodyStyle.paddingLeft) || 0,
-      },
-      "*",
-    );
-  }
-
-  function updateMarker() {
-    showAnchorMarker(nodeAtProgress(position));
   }
 
   applyStyle();
@@ -552,7 +527,6 @@
     } else {
       if (dir === "forward") animateText();
       position = r.calculateProgress();
-      updateMarker();
       parent.postMessage({ hoshi: "progress", frac: position, dir }, "*");
     }
   }
@@ -568,7 +542,6 @@
 
   function commitProgress(value, jump) {
     position = value;
-    updateMarker();
     parent.postMessage({ hoshi: "progress", frac: position, jump }, "*");
   }
 
@@ -713,7 +686,6 @@
         if (m.highlights) window.hoshiHighlights.applyHighlights(m.highlights);
         r.restoreProgress(m.progress).then(() => {
           restored = true;
-          requestAnimationFrame(() => requestAnimationFrame(updateMarker));
         });
         break;
       case "fragment":

@@ -130,7 +130,7 @@
   import type { Snippet } from 'svelte'
   import { shellConfig } from './shellConfig.svelte'
   import { resolvedScheme } from './theme.svelte'
-  import { Check, CircleCheck } from '@lucide/svelte'
+  import { BadgeCheck, Check, CircleCheck } from '@lucide/svelte'
 
   let {
     title,
@@ -235,7 +235,7 @@
     ></div>
     <!-- center -->
     <div
-      class="absolute top-1.5 bottom-0 left-[5px] w-full rounded-xs  bg-base-100 shadow"
+      class="absolute top-1.5 bottom-0 left-[5px] w-full rounded-xs bg-base-100 shadow"
       style:transform-origin="left center"
       style:perspective="3000px"
       style:transform={`rotateY(${isHovered ? -17 : 0}deg)`}
@@ -253,12 +253,12 @@
       style:transition="transform 600ms cubic-bezier(0.19, 1.74, 0.47, 0.62)"
     >
       {#if isSelecting}
-        <div class={['absolute inset-0 rounded-xl transition-colors', isSelected && 'bg-primary/30']}>
+        <div class={['absolute inset-0 rounded-xs transition-colors', isSelected && 'bg-primary/30']}>
           <button class="absolute top-1.5 right-1.5">
             <span
               aria-hidden="true"
               class={[
-                'grid size-8 place-items-center rounded-xl bg-glass shadow backdrop-blur-xs sm:size-6',
+                'grid size-8 place-items-center rounded-xl bg-glass shadow backdrop-blur-xs lg:size-6',
                 isSelected &&
                   'bg-primary text-primary-foreground backdrop-blur-none transition-colors duration-200 ease-out'
               ]}
@@ -271,8 +271,9 @@
         </div>
       {/if}
       {#if isFinished && !isSelecting}
-        <Check
-          class="absolute right-1.5 bottom-1.5 size-8 rounded-xl border-2 bg-primary stroke-3 p-1 text-white sm:size-6"
+        <BadgeCheck
+          class="absolute right-1.5 bottom-1.5 size-8 fill-primary text-white drop-shadow lg:size-6"
+          strokeWidth={2.5}
         />
       {/if}
       {@render image()}

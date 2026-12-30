@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Popover from './components/Popover.svelte'
+  import ToggleInput from './components/ToggleInput.svelte'
   import { ChevronRight } from '@lucide/svelte'
   import { statsConfig, saveStatsConfig, type StatisticsGoalMetric } from './statsConfig.svelte'
   import { formatMinuteSecond, formatNumber, type StatisticsModel } from './statsModel.svelte'
@@ -31,25 +33,6 @@
     statsConfig.statisticsGoalMetric = value
     saveStatsConfig()
   }
-
-  let goalOpen = $state(false)
-  let goalPicker = $state<HTMLDivElement>()
-
-  $effect(() => {
-    if (!goalOpen) return
-    const outside = (event: Event) => {
-      if (!goalPicker?.contains(event.target as Node)) goalOpen = false
-    }
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') goalOpen = false
-    }
-    window.addEventListener('pointerdown', outside, true)
-    window.addEventListener('keydown', escape)
-    return () => {
-      window.removeEventListener('pointerdown', outside, true)
-      window.removeEventListener('keydown', escape)
-    }
-  })
 </script>
 
 <div class="relative w-64 max-w-full shrink-0">
@@ -82,36 +65,36 @@
     <span class="text-xs text-muted-foreground tabular-nums">{secondary}</span>
 
     {#if editable}
-      <div bind:this={goalPicker} class="dropdown dropdown-center {goalOpen ? 'dropdown-open' : 'dropdown-close'}">
-        <button class="btn btn-ghost btn-xs font-normal text-muted-foreground" onclick={() => (goalOpen = !goalOpen)}>
-          <span class="[text-box:trim-both_cap_alphabetic]">{goalLabel}</span>
-          <ChevronRight class="size-3" />
-        </button>
-        <div
-          class={[
-            'dropdown-content rounded-box z-30 mt-1 w-56 flex-col gap-3 border p-3 shadow-md',
-            goalOpen ? 'flex' : 'hidden'
-          ]}
-        >
-          <div class="join w-full">
-            <button
-              class="btn join-item btn-sm flex-1 {metric === 'time' ? 'btn-active' : ''}"
-              onclick={() => setMetric('time')}
-            >
-              Time
-            </button>
-            <button
-              class="btn join-item btn-sm flex-1 {metric === 'characters' ? 'btn-active' : ''}"
-              onclick={() => setMetric('characters')}
-            >
-              Characters
-            </button>
-          </div>
+      <Popover class="w-60" aria-label="Daily goal">
+        {#snippet trigger({ props })}
+          <button
+            {...props}
+            class="flex h-6 items-center gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted"
+          >
+            {goalLabel}
+            <ChevronRight class="size-3" />
+          </button>
+        {/snippet}
+        <div class="flex flex-col gap-2 p-1">
+          <ToggleInput
+            sliderColor="primary"
+            aria-label="Goal metric"
+            options={[
+              { value: 'time', label: 'Time' },
+              { value: 'characters', label: 'Characters' }
+            ]}
+            equalWidth
+            value={metric}
+            onValueChange={setMetric}
+          />
           {#if metric === 'time'}
-            <label class="input input-sm w-full">
+            <label
+              class="flex h-8 w-full items-center rounded-lg border bg-background px-3 focus-within:border-primary"
+            >
               <input
                 type="number"
-                class="min-w-0 flex-1 tabular-nums"
+                aria-label="Daily minutes"
+                class="min-w-0 flex-1 tabular-nums outline-none"
                 min="1"
                 step="1"
                 required
@@ -127,7 +110,8 @@
           {:else}
             <input
               type="number"
-              class="input input-sm w-full tabular-nums"
+              aria-label="Daily characters"
+              class="h-8 w-full rounded-lg border bg-background px-3 tabular-nums outline-none focus:border-primary"
               min="1"
               step="1"
               required
@@ -140,7 +124,7 @@
             />
           {/if}
         </div>
-      </div>
+      </Popover>
     {:else}
       <span class="flex h-6 items-center text-xs text-muted-foreground">{goalLabel}</span>
     {/if}

@@ -131,7 +131,7 @@
     </div>
     <div class="flex min-w-0 flex-1 flex-col justify-between text-left">
       <div class="flex flex-col items-start">
-        <span class="text-left font-bold">
+        <span class="text-left font-medium">
           {#if book.epubRemoved}
             <Archive class="inline size-5" />
           {:else if !book.epub}

@@ -1,16 +1,9 @@
 <script lang="ts">
-  import { ContextMenu, type ContextMenuSubProps } from 'bits-ui'
-  import type { Snippet } from 'svelte'
+  import { ContextMenu } from 'bits-ui'
   import { ignoreRightButton, ignoreContextMenu } from './utils'
 
-  type Props = ContextMenuSubProps & {
-    trigger?: Snippet<
-      [
-        {
-          props: Record<string, unknown>
-        }
-      ]
-    >
+  type Props = ContextMenu.SubProps & {
+    trigger?: NonNullable<ContextMenu.SubTriggerProps['child']>
     class?: string
   }
 
@@ -19,11 +12,7 @@
 
 <ContextMenu.Sub {...rest}>
   {#if trigger}
-    <ContextMenu.SubTrigger openDelay={400}>
-      {#snippet child({ props })}
-        {@render trigger({ props })}
-      {/snippet}
-    </ContextMenu.SubTrigger>
+    <ContextMenu.SubTrigger openDelay={400} child={trigger} />
   {/if}
   <ContextMenu.Portal>
     <ContextMenu.SubContent

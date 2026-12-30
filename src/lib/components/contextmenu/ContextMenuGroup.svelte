@@ -1,8 +1,8 @@
 <script lang="ts" generics="T">
-  import { ContextMenu, type ContextMenuGroupProps } from 'bits-ui'
+  import { ContextMenu } from 'bits-ui'
   import type { Snippet } from 'svelte'
 
-  type Props<T> = ContextMenuGroupProps & {
+  type Props<T> = ContextMenu.GroupProps & {
     items?: T[]
     item?: Snippet<[T]>
   }

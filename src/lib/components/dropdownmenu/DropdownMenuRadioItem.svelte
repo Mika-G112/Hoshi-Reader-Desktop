@@ -1,17 +1,28 @@
 <script lang="ts">
   import { Check } from '@lucide/svelte'
-  import { DropdownMenu, type DropdownMenuRadioItemProps } from 'bits-ui'
-  import Button from '../Button.svelte'
-  let { children, ...rest }: DropdownMenuRadioItemProps = $props()
+  import { DropdownMenu } from 'bits-ui'
+
+  let {
+    children,
+    class: className,
+    showCheckIcon = true,
+    ...rest
+  }: DropdownMenu.RadioItemProps & {
+    showCheckIcon?: boolean
+  } = $props()
 </script>
 
-<DropdownMenu.RadioItem {...rest}>
+<DropdownMenu.RadioItem
+  {...rest}
+  class={[
+    'item-hover-transition flex h-7 w-full items-center gap-2 rounded-lg px-2 text-sm text-foreground select-none hover:bg-muted-foreground-glass data-disabled:pointer-events-none data-disabled:opacity-50',
+    className
+  ]}
+>
   {#snippet children({ checked })}
-    <Button class="h-7 w-full justify-start px-2 text-sm" variant="glass">
-      {@render children?.({ checked })}
-      {#if checked}
-        <Check class="ml-auto size-4" />
-      {/if}
-    </Button>
+    {@render children?.({ checked })}
+    {#if checked && showCheckIcon}
+      <Check class="ml-auto size-4" />
+    {/if}
   {/snippet}
 </DropdownMenu.RadioItem>

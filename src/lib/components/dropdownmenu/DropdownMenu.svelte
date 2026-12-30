@@ -1,33 +1,24 @@
 <script lang="ts">
-  import { DropdownMenu, type DropdownMenuRootProps } from 'bits-ui'
-  import type { Snippet } from 'svelte'
+  import { DropdownMenu } from 'bits-ui'
 
-  type Props = DropdownMenuRootProps & {
-    trigger?: Snippet<
-      [
-        {
-          props: Record<string, unknown>
-        }
-      ]
-    >
+  type Props = DropdownMenu.RootProps & {
+    trigger?: NonNullable<DropdownMenu.TriggerProps['child']>
+    contentProps?: DropdownMenu.ContentProps
     width?: number | null
     class?: string
   }
 
-  let { trigger, children, class: className, width, ...rest }: Props = $props()
+  let { trigger, children, class: className, width, contentProps, ...rest }: Props = $props()
 </script>
 
 <DropdownMenu.Root {...rest}>
   {#if trigger}
-    <DropdownMenu.Trigger>
-      {#snippet child({ props })}
-        {@render trigger({ props })}
-      {/snippet}
-    </DropdownMenu.Trigger>
+    <DropdownMenu.Trigger child={trigger} />
   {/if}
 
   <DropdownMenu.Portal>
     <DropdownMenu.Content
+      {...contentProps}
       style={{
         width: `${width}px`
       }}
