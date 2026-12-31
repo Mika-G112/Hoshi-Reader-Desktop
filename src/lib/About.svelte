@@ -54,7 +54,7 @@
     <div class="flex flex-col gap-1">
       <SettingRow label="Updates">
         {#if updateVersion}
-          <Button class="h-8 px-2 text-sm" disabled={update === 'installing'} onclick={installUpdate}>
+          <Button class="h-8 px-2 text-sm" disabled onclick={installUpdate}>
             {update === 'installing' ? 'Installing…' : `Install ${updateVersion}`}
           </Button>
         {:else}
@@ -66,7 +66,7 @@
             <Button
               variant="outline"
               class="h-8 px-2 text-sm font-medium"
-              disabled={update === 'checking'}
+              disabled
               onclick={checkUpdate}
             >
               {#if update === 'checking'}

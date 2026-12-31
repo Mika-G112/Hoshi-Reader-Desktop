@@ -186,6 +186,7 @@ summary,
 .button-slot {
   cursor: pointer;
   border-radius: var(--radius-xl);
+  corner-shape: superellipse(1.4);
   transition: background-color 150ms linear;
 }
 
@@ -289,7 +290,6 @@ rt {
 }
 
 .button-slot {
-  corner-shape: superellipse(1.4);
   display: inline-block;
   position: relative;
   width: calc(30 * var(--unit));
