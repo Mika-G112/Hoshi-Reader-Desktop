@@ -215,9 +215,7 @@
 <AlertDialog bind:open={removeDialogOpen} title="Delete Shelf" onConfirm={removeShelf}>
   {#snippet description()}
     <p class="mt-1 text-xs text-muted-foreground">
-      Are you sure you want to delete "
-      <span class="font-bold">{removeName}</span>
-      "?
+      Are you sure you want to delete "{removeName}"?
     </p>
   {/snippet}
 </AlertDialog>

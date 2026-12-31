@@ -8,22 +8,15 @@
   import { parseDate } from '@internationalized/date'
   import { invoke } from '@tauri-apps/api/core'
   import { listen } from '@tauri-apps/api/event'
-  import { Menu, Submenu, type MenuOptions } from '@tauri-apps/api/menu'
-  import { ask, message } from '@tauri-apps/plugin-dialog'
   import {
     Archive,
     ArrowDown,
     ArrowUp,
-    Check,
     CircleArrowDown,
     CircleCheck,
     Cloud,
     Folder,
     FolderPen,
-    ListCheck,
-    ListChecks,
-    Move,
-    BookmarkIcon,
     Pencil,
     Plus,
     RotateCcw,
@@ -32,14 +25,12 @@
     X,
     Trash2,
     UserPen,
-    ChevronRight,
     Download
   } from '@lucide/svelte'
   import { SvelteMap } from 'svelte/reactivity'
   import BookCover from './BookCover.svelte'
   import PageHeader from './PageHeader.svelte'
   import ReadingOverview from './ReadingOverview.svelte'
-  import Titlebar from './Titlebar.svelte'
   import BooksSettingsMenu from './BooksSettingsMenu.svelte'
   import { series } from './series'
   import {
@@ -200,7 +191,8 @@
   })
 
   const gap = 20
-  const padding = 10
+  const paddingX = 20
+  const paddingY = $derived(source.kind === 'search' ? 20 : isMac ? 20 : 10)
 
   let shelfWidth = $state(0)
   let shelfHeight = $state(0)
@@ -218,7 +210,9 @@
   }
 
   const columns = $derived(
-    shellConfig.bookshelfLayout === 'List' ? 1 : Math.max(1, Math.floor((shelfWidth - 2 * padding + gap) / (160 + gap)))
+    shellConfig.bookshelfLayout === 'List'
+      ? 1
+      : Math.max(1, Math.floor((shelfWidth - 2 * paddingX + gap) / (160 + gap)))
   )
   const rowGap = $derived(shellConfig.bookshelfLayout === 'List' ? 0 : gap)
   const rows = $derived(
@@ -233,7 +227,7 @@
 
   const rowTops = $derived.by(() => {
     const heights = [...rowHeights.values()]
-    const tileWidth = (shelfWidth - 2 * padding - (columns - 1) * gap) / columns
+    const tileWidth = (shelfWidth - 2 * paddingX - (columns - 1) * gap) / columns
     const fallback = shellConfig.bookshelfLayout === 'List' ? 48 : tileWidth / 0.709 + 60
     const estimate = heights.length ? heights.reduce((sum, height) => sum + height, 0) / heights.length : fallback
 
@@ -243,8 +237,8 @@
   })
 
   const shownRows = $derived.by(() => {
-    const top = scrollTop - padding - shelfHeight
-    const bottom = scrollTop - padding + shelfHeight * 2
+    const top = scrollTop - paddingY - shelfHeight
+    const bottom = scrollTop - paddingY + shelfHeight * 2
 
     let first = 0
     while (first < rows.length - 1 && rowTops[first + 1] <= top) first++
@@ -684,7 +678,7 @@
 
 <svelte:window
   onkeydown={e => {
-    if (e.key === 'Escape' && isSelecting) clearSelection()
+    if (!e.defaultPrevented && e.key === 'Escape' && isSelecting) clearSelection()
   }}
 />
 
@@ -838,7 +832,12 @@
 {#snippet bookTile(book: BookMetadata, index: number, triggerProps?: Record<string, unknown>)}
   {@const isDragging = canReorder && sort.index === index}
   <div {...triggerProps}>
-    <div onclick={e => selectBook(book, e)} onpointerdown={e => startDrag(e, index)}>
+    <button
+      type="button"
+      class="block w-full text-left"
+      onclick={e => selectBook(book, e)}
+      onpointerdown={e => startDrag(e, index)}
+    >
       <BookCover
         bunko
         {isSelecting}
@@ -852,7 +851,7 @@
           : undefined}
         src={book.cover ? schemeUrl('cover', book.id) + '?w=512' : null}
       />
-    </div>
+    </button>
     {#if source.kind !== 'home' && (shellConfig.bookshelfShowProgressBar || shellConfig.bookshelfShowPercentage || (shellConfig.bookshelfShowCharacters && book.charactersTotal > 0))}
       <div class="mt-0.5 flex flex-col">
         {#if shellConfig.bookshelfShowProgressBar || shellConfig.bookshelfShowPercentage}
@@ -895,7 +894,7 @@
 {#snippet characterTotal()}
   <span>
     {formatNumber(shelfCharacters.read)} / {formatNumber(shelfCharacters.total)}
-    <span class="hidden @2xl:inline">{' '}characters</span>
+    <span class="hidden @2xl:inline">characters</span>
   </span>
 {/snippet}
 
@@ -977,12 +976,6 @@
           {(book.progress * 100).toFixed(1)}%
         </span>
       </div>
-
-      {#if book.charactersTotal > 0}
-        <div class="text-[11px] text-muted-foreground tabular-nums @3xl:hidden">
-          {characters(book)}
-        </div>
-      {/if}
     </td>
 
     <td class="px-3 text-left align-middle tabular-nums">
@@ -1011,7 +1004,7 @@
 {/snippet}
 
 <div
-  class={['@container flex h-full scroll-fade-y flex-col bg-background', source.kind !== 'search' && 'pt-8']}
+  class={['@container flex h-full flex-col bg-background', source.kind !== 'search' && isWindows && 'pt-8']}
   onscrollcapture={() => (activeBookMenuId = null)}
 >
   {#if isSelecting}
@@ -1066,8 +1059,6 @@
         </BooksSettingsMenu>
       </div>
     </PageHeader>
-  {:else}
-    <Titlebar class="bg-background" />
   {/if}
 
   {#if source.kind === 'search' && !query.trim()}
@@ -1105,10 +1096,10 @@
         <thead class="sticky top-0 z-10 bg-background">
           <tr>
             {@render sortHeader('Title', 'Title')}
-            {@render sortHeader('Progress', 'Progress', 'w-[20%]')}
+            {@render sortHeader('Progress', 'Progress', 'w-[25%]')}
             {@render sortHeader('Characters', 'Characters', 'w-[15%]')}
-            {@render sortHeader('Time Read', 'Time Read', 'w-[10%]')}
-            {@render sortHeader('Last Read', 'Recent', 'w-[10%]')}
+            {@render sortHeader('Time Read', 'Time Read', 'w-[15%]')}
+            {@render sortHeader('Last Read', 'Recent', 'w-[15%]')}
           </tr>
         </thead>
         <tbody use:sort.container>
@@ -1133,15 +1124,20 @@
     </div>
   {:else}
     <div
-      class="flex-1 [scrollbar-gutter:stable] overflow-y-auto"
+      class={[
+        'flex-1 scrollbar-gutter-stable overflow-y-auto',
+        source.kind !== 'search' && 'scroll-fade-t [--fade-size:0.5rem]'
+      ]}
       bind:clientWidth={shelfWidth}
       bind:clientHeight={shelfHeight}
       {@attach trackScroll}
     >
       {#if canReorder}
         <div
-          class="grid content-start gap-5 p-5"
+          class="grid content-start"
           style="grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));"
+          style:gap="{gap}px"
+          style:padding="{paddingY}px {paddingX}px"
           use:sort.container
         >
           {#each visibleBooks as book, index (book.id)}
@@ -1151,9 +1147,11 @@
       {:else}
         {@const { first, last } = shownRows}
         <div
-          class="flex flex-col gap-5 px-5"
-          style:padding-top="{padding + rowTops[first]}px"
-          style:padding-bottom="{padding + rowTops[rows.length] - rowTops[last + 1]}px"
+          class="flex flex-col"
+          style:gap="{gap}px"
+          style:padding-inline="{paddingX}px"
+          style:padding-top="{paddingY + rowTops[first]}px"
+          style:padding-bottom="{paddingY + rowTops[rows.length] - rowTops[last + 1]}px"
         >
           {#each rows.slice(first, last + 1) as row, offset (first + offset)}
             <div
@@ -1261,7 +1259,7 @@
   <AlertDialog
     bind:open={deleteDialogOpen}
     title="Delete Book"
-    confirmLabel={deleteRequest?.confirmLabel}
+    confirmLabel={localOnly ? 'Delete Local' : deleteRequest?.confirmLabel}
     onConfirm={() => confirmDelete(localOnly)}
   >
     {#snippet description()}

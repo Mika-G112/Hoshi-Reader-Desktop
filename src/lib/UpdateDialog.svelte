@@ -1,97 +1,114 @@
 <script lang="ts">
-  import { invoke } from "@tauri-apps/api/core";
-  import { listen } from "@tauri-apps/api/event";
-  import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { invoke } from '@tauri-apps/api/core'
+  import { listen } from '@tauri-apps/api/event'
+  import { getCurrentWindow } from '@tauri-apps/api/window'
+  import { globalDialog } from './globalDialog.svelte'
 
-  let dialog = $state<HTMLDialogElement>();
-  let version = $state("");
-  let installing = $state(false);
-  let progress = $state<{ downloaded: number; total: number | null } | null>(null);
-  let error = $state("");
+  import Dialog from './components/Dialog.svelte'
+  import Button from './components/Button.svelte'
+  import Progress from './components/Progress.svelte'
+  import ArcLoading from './components/ArcLoading.svelte'
 
-  const downloaded = $derived(progress !== null && progress.total !== null && progress.downloaded >= progress.total);
+  let availableUpdate = $state(false)
+  const isOpen = globalDialog(() => availableUpdate)
+  let version = $state('')
+  let installing = $state(false)
+  let progress = $state<{ downloaded: number; total: number | null } | null>(null)
+  let error = $state('')
 
-  let lastCheck = 0;
+  const downloaded = $derived(progress !== null && progress.total !== null && progress.downloaded >= progress.total)
+
+  let lastCheck = 0
 
   function check() {
-    if (dialog?.open || Date.now() - lastCheck < 24 * 60 * 60 * 1000) return;
-    lastCheck = Date.now();
-    invoke<string | null>("check_update")
-      .then((available) => {
-        if (!available) return;
-        version = available;
-        dialog?.showModal();
+    if (availableUpdate || Date.now() - lastCheck < 24 * 60 * 60 * 1000) return
+    lastCheck = Date.now()
+    invoke<string | null>('check_update')
+      .then(available => {
+        if (!available) return
+        version = available
+        error = ''
+        availableUpdate = true
       })
-      .catch(() => {});
+      .catch(() => {})
   }
 
-  check();
+  check()
 
   $effect(() => {
     const unlisten = getCurrentWindow().onFocusChanged(({ payload: focused }) => {
-      if (focused) check();
-    });
+      if (focused) check()
+    })
     return () => {
-      unlisten.then((fn) => fn());
-    };
-  });
+      unlisten.then(fn => fn())
+    }
+  })
 
   $effect(() => {
-    const unlisten = listen<{ downloaded: number; total: number | null }>("update://progress", ({ payload }) => {
-      progress = payload;
-    });
+    const unlisten = listen<{ downloaded: number; total: number | null }>('update://progress', ({ payload }) => {
+      progress = payload
+    })
     return () => {
-      unlisten.then((fn) => fn());
-    };
-  });
+      unlisten.then(fn => fn())
+    }
+  })
 
   function megabytes(bytes: number) {
-    return (bytes / 1024 / 1024).toFixed(1);
+    return (bytes / 1024 / 1024).toFixed(1)
   }
 
   async function install() {
-    installing = true;
-    progress = null;
-    error = "";
+    installing = true
+    progress = null
+    error = ''
     try {
-      await invoke("install_update");
+      await invoke('install_update')
     } catch (e) {
-      error = String(e);
-      installing = false;
+      error = String(e)
+      installing = false
     }
   }
 </script>
 
-<dialog class="modal" bind:this={dialog} oncancel={(e) => installing && e.preventDefault()}>
-  <div class="modal-box">
-    <h3 class="mb-2 text-base font-semibold">Update Available</h3>
-    <p class="text-sm text-base-content/70">Hoshi Reader {version} is available.</p>
+<Dialog
+  bind:open={isOpen, next => (availableUpdate = next)}
+  class="flex max-h-[85dvh] max-w-sm flex-col gap-3 p-4 sm:max-w-sm!"
+  showCloseButton={false}
+  closeOnOutside={false}
+  escapeKeydownBehavior={installing ? 'ignore' : 'close'}
+>
+  {#snippet title({ props })}
+    <h3 {...props} class="text-center text-base font-semibold">Update Available</h3>
+  {/snippet}
+  <div class="min-h-0 overflow-y-auto">
+    <p class="text-center text-sm text-muted-foreground">Hoshi Reader {version} is available.</p>
     {#if installing}
-      <div class="mt-4 flex flex-col gap-1.5">
+      <div class="mt-4 flex flex-col gap-2">
         {#if progress?.total}
-          <progress class="progress progress-primary w-full" value={progress.downloaded} max={progress.total}></progress>
-        {:else}
-          <progress class="progress progress-primary w-full"></progress>
+          <Progress
+            aria-label="Download progress"
+            value={Math.min(100, (progress.downloaded / progress.total) * 100)}
+          />
         {/if}
-        <span class="text-xs text-base-content/60 tabular-nums">
+        <div role="status" class="flex items-center justify-center gap-2 text-xs text-muted-foreground tabular-nums">
           {#if downloaded}
-            Installing…
+            <ArcLoading class="size-3.5" /> Installing…
           {:else if progress?.total}
             Downloading… {megabytes(progress.downloaded)} / {megabytes(progress.total)} MB
           {:else}
-            Downloading…
+            <ArcLoading class="size-3.5" /> Downloading…
           {/if}
-        </span>
+        </div>
       </div>
     {/if}
     {#if error}
-      <p class="mt-3 select-text text-sm text-error">{error}</p>
+      <p role="alert" class="mt-3 text-sm wrap-anywhere whitespace-pre-line text-destructive select-text">{error}</p>
     {/if}
-    <div class="modal-action">
-      <form method="dialog">
-        <button class="btn btn-sm" disabled={installing}>Later</button>
-      </form>
-      <button class="btn btn-primary btn-sm" disabled={installing} onclick={install}>Install & Restart</button>
-    </div>
   </div>
-</dialog>
+  <div class="mt-1 flex gap-2">
+    <Button variant="outline" class="h-8 flex-1" disabled={installing} onclick={() => (availableUpdate = false)}>
+      Later
+    </Button>
+    <Button class="h-8 flex-1" disabled={installing} onclick={install}>Install &amp; Restart</Button>
+  </div>
+</Dialog>

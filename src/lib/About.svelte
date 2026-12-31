@@ -7,7 +7,7 @@
   import SettingRow from './SettingRow.svelte'
   import Button from './components/Button.svelte'
   import ArcLoading from './components/ArcLoading.svelte'
-  import artwork from '../src-tauri/icons/icon.png'
+  import artwork from '../../src-tauri/icons/icon.png'
 
   let version = $state('')
   getVersion().then(value => (version = value))
@@ -54,16 +54,21 @@
     <div class="flex flex-col gap-1">
       <SettingRow label="Updates">
         {#if updateVersion}
-          <button class="btn btn-primary btn-sm" disabled={update === 'installing'} onclick={installUpdate}>
+          <Button class="h-8 px-2 text-sm" disabled={update === 'installing'} onclick={installUpdate}>
             {update === 'installing' ? 'Installing…' : `Install ${updateVersion}`}
-          </button>
+          </Button>
         {:else}
           <div class="flex items-center gap-3">
             {#if update === 'current'}
               <span class="text-sm text-muted-foreground">Up to date</span>{/if}
             {#if update === 'error'}
               <span class="text-sm text-destructive">Update failed</span>{/if}
-            <Button variant="outline" class="h-8 px-2 text-sm" disabled={update === 'checking'} onclick={checkUpdate}>
+            <Button
+              variant="outline"
+              class="h-8 px-2 text-sm font-medium"
+              disabled={update === 'checking'}
+              onclick={checkUpdate}
+            >
               {#if update === 'checking'}
                 <ArcLoading class="size-4" />
               {:else}
@@ -79,7 +84,7 @@
           class="h-8 px-2 text-sm"
           onclick={() => openLink('https://github.com/Mika-G112/Hoshi-Reader-Desktop')}
         >
-          <ExternalLink class="text-base-content/60 size-4" />
+          <ExternalLink class="size-4 text-muted-foreground" />
         </Button>
       </SettingRow>
     </div>

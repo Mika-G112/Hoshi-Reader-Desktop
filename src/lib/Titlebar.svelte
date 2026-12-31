@@ -19,6 +19,18 @@
   })
 </script>
 
-{#if isMac && !fullscreen}
-  <div data-tauri-drag-region class={['h-[1.4375rem] shrink-0', className]}></div>
+{#if !fullscreen}
+  {#if isMac}
+    <div
+      data-tauri-drag-region
+      data-titlebar
+      class={['pointer-events-auto absolute top-0 left-0 z-99 shrink-0', className]}
+    ></div>
+  {:else if isWindows}
+    <div
+      data-tauri-drag-region
+      data-titlebar
+      class={['pointer-events-auto absolute top-0 left-0 z-99 shrink-0', className]}
+    ></div>
+  {/if}
 {/if}

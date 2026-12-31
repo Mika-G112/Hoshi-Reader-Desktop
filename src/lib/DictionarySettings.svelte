@@ -435,15 +435,13 @@
   </SettingRow>
   {#if usesFrequencyDictionary && frequencyTitles.length > 0}
     <SettingRow label="Frequency Dictionary">
-      <select
-        class="select select-sm max-w-64"
+      <SelectInput
+        class="min-w-36 max-w-64"
+        aria-label="Frequency Dictionary"
+        options={frequencyTitles.map(title => ({ value: title, label: title }))}
         bind:value={frequencySortDictionary, setFrequencySortDictionary}
-        onchange={saveDictConfig}
-      >
-        {#each frequencyTitles as title (title)}
-          <option value={title}>{title}</option>
-        {/each}
-      </select>
+        onValueChange={saveDictConfig}
+      />
     </SettingRow>
   {/if}
 </SettingsSection>

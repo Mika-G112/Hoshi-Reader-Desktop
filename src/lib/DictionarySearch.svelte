@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hasGlobalDialog } from './globalDialog.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { ClipboardPaste, Search, X } from '@lucide/svelte'
   import Popup from './Popup.svelte'
@@ -215,7 +216,7 @@
   }
 
   function onKey(e: KeyboardEvent) {
-    if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return
+    if (e.defaultPrevented || e.isComposing || hasGlobalDialog()) return
     const target = e.target as HTMLElement
     if (target.closest('input, textarea, select, [contenteditable]')) return
     const key = keyboardHotkey(e, popupHotkeys)

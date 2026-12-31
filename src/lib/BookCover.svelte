@@ -254,11 +254,11 @@
     >
       {#if isSelecting}
         <div class={['absolute inset-0 rounded-xs transition-colors', isSelected && 'bg-primary/30']}>
-          <button class="absolute top-1.5 right-1.5">
+          <span class="absolute top-1.5 right-1.5">
             <span
               aria-hidden="true"
               class={[
-                'grid size-8 place-items-center rounded-xl bg-glass shadow backdrop-blur-xs lg:size-6',
+                'grid size-6 place-items-center rounded-xl bg-glass shadow backdrop-blur-xs',
                 isSelected &&
                   'bg-primary text-primary-foreground backdrop-blur-none transition-colors duration-200 ease-out'
               ]}
@@ -267,14 +267,11 @@
                 <Check class="size-6 sm:size-4" />
               {/if}
             </span>
-          </button>
+          </span>
         </div>
       {/if}
       {#if isFinished && !isSelecting}
-        <BadgeCheck
-          class="absolute right-1.5 bottom-1.5 size-8 fill-primary text-white drop-shadow lg:size-6"
-          strokeWidth={2.5}
-        />
+        <BadgeCheck class="absolute right-1.5 bottom-1.5 size-6 fill-primary text-white drop-shadow" />
       {/if}
       {@render image()}
     </div>

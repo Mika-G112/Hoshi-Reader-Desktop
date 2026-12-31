@@ -61,6 +61,7 @@
   import { sasayakiConfig, saveSasayakiConfig } from './sasayakiConfig.svelte'
   import { discordConfig, saveDiscordConfig } from './discordConfig.svelte'
   import { attachPrompt, configureSync, syncConfig, saveSyncConfig, syncProviders } from './syncConfig.svelte'
+  import { hasGlobalDialog } from './globalDialog.svelte'
   import Appearance from './Appearance.svelte'
   import About from './About.svelte'
   import SasayakiSettings from './SasayakiSettings.svelte'
@@ -243,7 +244,7 @@
   }
 
   function onBindKeydown(e: KeyboardEvent) {
-    if (!bindingKey) return
+    if (!bindingKey || hasGlobalDialog()) return
     e.preventDefault()
     e.stopPropagation()
     if (e.repeat || e.isComposing) return
@@ -288,7 +289,7 @@
   }
 
   function onBindMouse(e: MouseEvent) {
-    if (!bindingKey || bindingKey === 'entryScrollModifier' || e.button === 0) return
+    if (!bindingKey || hasGlobalDialog() || bindingKey === 'entryScrollModifier' || e.button === 0) return
     const key = mouseButtonTokens[e.button]
     if (!key) return
     e.preventDefault()
@@ -555,15 +556,6 @@
     deckroot: 'Deck Root'
   } as const
 
-  const formatIcons = [
-    'plus-square',
-    'plus-square-small',
-    'plus-circle',
-    'plus-circle-small',
-    'plus-diamond',
-    'plus-diamond-small'
-  ]
-
   async function addCardFormat() {
     if (!anki) return
     const id = crypto.randomUUID()
@@ -611,16 +603,6 @@
     if (trimmed) format.fieldMappings[field] = value
     else delete format.fieldMappings[field]
     saveAnki()
-  }
-
-  function pickHandlebar(
-    format: AnkiCardFormat,
-    field: string,
-    value: string,
-    e: MouseEvent & { currentTarget: HTMLElement }
-  ) {
-    setMapping(format, field, value)
-    ;(document.activeElement as HTMLElement | null)?.blur()
   }
 
   type FallbackKey = 'selectedGlossaryFallback' | 'popupSelectionTextFallback'
@@ -741,7 +723,7 @@
             <ChevronDown class="size-4" />
           </Button>
         {/snippet}
-        <div class="max-h-72 min-w-56 scroll-fade-y scrollbar-none overflow-y-auto">
+        <div class="max-h-72 min-w-56 scroll-fade-y scrollbar-none overflow-y-auto [--fade-size:2rem]">
           <DropdownMenuItem class="px-3 text-sm" onSelect={() => pickFallback(key, '')}>None</DropdownMenuItem>
           <div class="my-1 h-px bg-muted-foreground-glass"></div>
           {#each fallbackOptions as option (option)}
@@ -1104,9 +1086,9 @@
         {/each}
 
         {#if backupError}
-          <div class="alert alert-error">
-            <CircleAlert class="size-4" />
-            <pre class="font-sans text-sm whitespace-pre-wrap select-text">{backupError}</pre>
+          <div role="alert" class="flex items-start gap-2 rounded-xl bg-destructive/10 p-3 text-destructive">
+            <CircleAlert class="mt-0.5 size-4 shrink-0" />
+            <pre class="min-w-0 font-sans text-sm wrap-anywhere whitespace-pre-wrap select-text">{backupError}</pre>
           </div>
         {/if}
       {:else if tab === 'input'}
@@ -1114,7 +1096,7 @@
           <SettingRow label="Scan Modifier">
             <button
               class={[
-                'flex h-8 w-22 items-center justify-center rounded-lg bg-muted px-2 text-sm',
+                'flex h-8 w-22 items-center justify-center rounded-lg bg-muted px-2 text-sm font-medium',
                 bindingKey === 'scanModifier' ? 'ring ring-primary' : ''
               ]}
               onclick={e => startBinding('scanModifier', e.currentTarget)}
@@ -1180,7 +1162,7 @@
               <SettingRow label={binding.label}>
                 <button
                   class={[
-                    'flex h-8 w-24 items-center justify-center rounded-lg bg-muted px-2 text-sm',
+                    'flex h-8 w-24 items-center justify-center rounded-lg bg-muted px-2 text-sm font-medium',
                     bindingKey === binding.key ? 'ring ring-primary' : ''
                   ]}
                   onclick={e => startBinding(binding.key, e.currentTarget)}
@@ -1193,7 +1175,7 @@
                 <SettingRow label="Entry Scroll Modifier">
                   <button
                     class={[
-                      'flex h-8 w-24 items-center justify-center rounded-lg bg-muted px-2 text-sm',
+                      'flex h-8 w-24 items-center justify-center rounded-lg bg-muted px-2 text-sm font-medium',
                       bindingKey === 'entryScrollModifier' ? 'ring ring-primary' : ''
                     ]}
                     onclick={e => startBinding('entryScrollModifier', e.currentTarget)}
@@ -1223,7 +1205,7 @@
           </SettingsSection>
         {/each}
         {#if bindingError}
-          <p class="text-error text-sm select-text">{bindingError}</p>
+          <p role="alert" class="text-sm text-destructive select-text">{bindingError}</p>
         {/if}
       {:else if anki}
         <SettingsSection title="Anki">
@@ -1404,7 +1386,9 @@
                               <ChevronDown class="size-4" />
                             </Button>
                           {/snippet}
-                          <div class="max-h-72 min-w-56 scroll-fade-y scrollbar-none overflow-y-auto">
+                          <div
+                            class="max-h-72 min-w-56 scroll-fade-y scrollbar-none overflow-y-auto [--fade-size:2rem]"
+                          >
                             <DropdownMenuItem onSelect={() => setMapping(format, field, '')} class="px-3">
                               -
                             </DropdownMenuItem>

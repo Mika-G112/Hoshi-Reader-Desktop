@@ -18,6 +18,7 @@
     class: className,
     showCloseButton = true,
     closeOnOutside = true,
+    escapeKeydownBehavior,
     showOverlay = true,
     title,
     trigger,
@@ -34,9 +35,10 @@
       <Dialog.Overlay class="fixed inset-0 isolate z-50 bg-black/20 dark:bg-black/40" />
     {/if}
     <Dialog.Content
+      {escapeKeydownBehavior}
       interactOutsideBehavior={closeOnOutside ? 'close' : 'ignore'}
       onInteractOutside={event => {
-        if (event.target instanceof Element && event.target.closest('[data-window-titlebar]')) {
+        if (event.target instanceof Element && event.target.closest('[data-titlebar]')) {
           event.preventDefault()
         }
       }}

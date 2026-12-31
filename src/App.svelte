@@ -63,9 +63,10 @@
   import Button from './lib/components/Button.svelte'
   import { ContextMenu, ContextMenuGroup, ContextMenuItem } from './lib/components/contextmenu'
   import Dialog from './lib/components/Dialog.svelte'
-  import WindowsTitlebar from './lib/WindowsTitlebar.svelte'
+  import TitlebarActions from './lib/TitlebarActions.svelte'
   import { Tooltip } from 'bits-ui'
-  import logo from '../src-tauri/icons/icon.png'
+  import Titlebar from './lib/Titlebar.svelte'
+  import { isMac } from './lib/platform'
 
   type OpenedBook = {
     id: string
@@ -398,7 +399,7 @@
         {view}
         onImport={importBook}
         onNavigate={v => (view = v)}
-        open={sourceOpen}
+        bind:open={sourceOpen}
       />
 
       {#if hasSource}
@@ -554,7 +555,7 @@
                 {#snippet trigger({ props })}
                   <Button {...props} variant="ghost" class="h-8 w-full gap-2 px-2">
                     <SlidersHorizontal class="size-4 shrink-0" />
-                    <span class="truncate text-sm">Books Settings</span>
+                    <span class="truncate text-sm">Settings</span>
                     <ChevronUp class="ml-auto size-4" />
                   </Button>
                 {/snippet}
@@ -565,20 +566,10 @@
       {/if}
 
       <main class="relative min-w-0 flex-1">
-        <WindowsTitlebar>
-          <div
-            class="item-hover m-2 flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground"
-            onclick={() => {
-              if (view === 'books' || view === 'settings') {
-                sourceOpen = !sourceOpen
-              }
-            }}
-          >
-            <h2 class="text-lg font-medium">
-              <img src={logo} class="size-10 object-cover" alt="" />
-            </h2>
-          </div>
-        </WindowsTitlebar>
+        {#if isMac}
+          <Titlebar class="h-8 w-full" />
+        {/if}
+        <TitlebarActions />
         {#if view === 'books' || view === 'search'}
           {#key view}
             <Bookshelf

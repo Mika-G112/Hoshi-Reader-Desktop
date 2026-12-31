@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hasGlobalDialog } from './globalDialog.svelte'
   import { tick, untrack } from 'svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { listen } from '@tauri-apps/api/event'
@@ -36,7 +37,7 @@
     VolumeX
   } from '@lucide/svelte'
   import Popup from './Popup.svelte'
-  import WindowsTitlebar from './WindowsTitlebar.svelte'
+  import TitlebarActions from './TitlebarActions.svelte'
   import GalleryDialog from './GalleryDialog.svelte'
   import StatsDialog from './StatsDialog.svelte'
   import BookSearch from './BookSearch.svelte'
@@ -1464,7 +1465,7 @@
   )
 
   function onReaderHotkey(key: string, repeat = false) {
-    if (galleryDialogOpen || statsDialogOpen || matchDialogOpen || document.querySelector('dialog[open]')) return
+    if (galleryDialogOpen || statsDialogOpen || matchDialogOpen || hasGlobalDialog()) return
     const dir = pageDirection(key)
     if (dir) {
       postTurn(dir)
@@ -1706,7 +1707,7 @@
       statsDialogOpen = false
       return true
     }
-    if (matchDialogOpen || document.querySelector('dialog[open]')) return false
+    if (matchDialogOpen || hasGlobalDialog()) return false
     if (popups.length) {
       closePopups(popups.length - 1)
       return true
@@ -1722,6 +1723,7 @@
   }
 
   function onKey(e: KeyboardEvent) {
+    if (hasGlobalDialog() || e.defaultPrevented) return
     if (selectionMenuOpen) {
       if ((isMac ? e.metaKey : e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'c') {
         e.preventDefault()
@@ -1735,8 +1737,7 @@
     if (
       (isMac ? e.metaKey : e.ctrlKey) &&
       !e.altKey &&
-      e.key.toLowerCase() === 'f' &&
-      !document.querySelector('dialog[open]')
+      e.key.toLowerCase() === 'f'
     ) {
       e.preventDefault()
       openReaderPanel('Search')
@@ -1747,7 +1748,7 @@
       return
     }
     if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return
-    if (!e.defaultPrevented && !e.isComposing && !document.querySelector('dialog[open]')) {
+    if (!e.defaultPrevented && !e.isComposing) {
       const key = keyboardHotkey(e, frameHotkeys)
       const control = (e.target as HTMLElement).closest("button, a, [role='button'], summary")
       const page = pageDirection(key) && !(e.target as HTMLElement).closest('[data-panel]')
@@ -1866,7 +1867,7 @@
   invoke<FontInfo[]>('list_fonts').then(fonts => (importedFonts = fonts))
 </script>
 
-<WindowsTitlebar bind:fullscreen onTitleClick={() => (showBar = !showBar)} />
+<TitlebarActions bind:fullscreen onTitleClick={() => (showBar = !showBar)} />
 
 <div class="relative h-full w-full select-none">
   <div bind:this={contentEl} class="relative h-full w-full overflow-hidden" style="background-color: {readerBg}">
@@ -2014,7 +2015,7 @@
             style:height={panel === 'Chapters' ? `calc(${panelHeights.Chapters} - 44.5px)` : undefined}
             class={[
               'panel-content absolute inset-x-0 top-0 min-h-0',
-              'scroll-fade-b-4 scroll-fade-t-4 scroll-fade-y scrollbar-none overflow-y-auto',
+              'scroll-fade-y scrollbar-none overflow-y-auto [--fade-size:2rem]',
               panel !== 'Chapters' && 'bottom-0'
             ]}
           >
@@ -2259,7 +2260,7 @@
                 </div>
 
                 {#if sasayaki.errorMessage}
-                  <span class="text-error text-sm select-text">{sasayaki.errorMessage}</span>
+                  <span role="alert" class="text-sm text-destructive select-text">{sasayaki.errorMessage}</span>
                 {/if}
 
                 <Collapsible.Root open={showSasayakiSettings}>

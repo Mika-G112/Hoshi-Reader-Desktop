@@ -135,7 +135,7 @@
       <div class="flex gap-2">
         <div class="grid shrink-0 grid-rows-7 gap-1 pt-4">
           {#each weekdayLabels as label, index (index)}
-            <span class="text-base-content/60 h-3 text-[10px] leading-3">{label}</span>
+            <span class="h-3 text-[10px] leading-3 text-muted-foreground">{label}</span>
           {/each}
         </div>
         <div class="grid grid-cols-[repeat(12,0.75rem)] gap-1">
@@ -158,7 +158,7 @@
           {/each}
         </div>
       </div>
-      <div class="text-base-content/60 flex gap-3 text-[10px]">
+      <div class="flex gap-3 text-[10px] text-muted-foreground">
         <span class="flex items-center gap-1.5">
           <span class="size-2.5 rounded-[2.5px] border border-primary"></span>Read
         </span>

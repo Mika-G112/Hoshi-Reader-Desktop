@@ -52,7 +52,7 @@
       orientation="vertical"
       value={selected}
       onValueChange={change}
-      class="scroll-fade-b-4 scroll-fade-t-4 flex h-40 max-h-[calc(var(--bits-popover-content-available-height)-3rem)] scroll-fade-y scrollbar-none flex-col overflow-y-auto overscroll-contain px-1 [&::-webkit-scrollbar]:hidden"
+      class="flex h-40 max-h-[calc(var(--bits-popover-content-available-height)-3rem)] scroll-fade-y scrollbar-none flex-col overflow-y-auto overscroll-contain px-1 [&::-webkit-scrollbar]:hidden"
     >
       {#each options as option (option)}
         <RadioGroup.Item

@@ -1,10 +1,9 @@
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core'
   import type { Snippet } from 'svelte'
-  import { Archive, BookCheck, Clock4, Cloud, Plus } from '@lucide/svelte'
+  import { Archive, BookCheck, Clock4, Cloud } from '@lucide/svelte'
   import BookCover from './BookCover.svelte'
   import HomeStatistics from './HomeStatistics.svelte'
-  import { isWindows } from './platform'
   import { sortBooks } from './bookSort.svelte'
   import { relativeDate } from './relativeDate'
   import { schemeUrl } from './scheme'
@@ -14,6 +13,7 @@
   import Progress from './components/Progress.svelte'
   import type { RenderBook } from './Bookshelf.svelte'
   import Button from './components/Button.svelte'
+  import { isMac } from './platform'
 
   let {
     books,
@@ -182,11 +182,9 @@
   </button>
 {/snippet}
 
-<div class="min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto">
-  <div class="@container flex flex-col gap-6 p-5">
-    {#if !isWindows}
-      <h1 class="text-xl font-semibold">Home</h1>
-    {/if}
+<div class="min-h-0 flex-1 scroll-fade-t scrollbar-gutter-stable overflow-y-auto [--fade-size:1rem]">
+  <div class={['@container flex flex-col gap-4 px-4 pb-4']}>
+    <h1 class={['text-xl font-medium', isMac && 'mt-2']}>Home</h1>
 
     {#if !statsConfig.statisticsHideOnHome}
       <HomeStatistics {model} onOpen={onStatistics} />

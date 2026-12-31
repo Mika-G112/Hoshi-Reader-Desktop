@@ -3,6 +3,7 @@
   import { Search, X } from '@lucide/svelte'
   import type { BookSearchResult } from './types'
   import Button from './components/Button.svelte'
+  import ArcLoading from './components/ArcLoading.svelte'
 
   let {
     id,
@@ -79,11 +80,13 @@
 </form>
 
 {#if query}
-  <div class="scroll-fade-b-4 scroll-fade-t-4 min-h-0 flex-1 scroll-fade-y overflow-y-auto">
+  <div class="min-h-0 flex-1 scroll-fade-y overflow-y-auto [--fade-size:1rem]">
     {#if error}
-      <p class="text-error px-4 py-3 text-sm select-text">{error}</p>
+      <p class="px-4 py-3 text-sm text-destructive select-text">{error}</p>
     {:else if results === null}
-      <div class="flex justify-center p-6"><span class="loading loading-spinner loading-sm"></span></div>
+      <div class="flex justify-center p-6">
+        <ArcLoading class="size-4" />
+      </div>
     {:else if results.length === 0}
       <p class="px-4 py-6 text-center text-sm text-muted-foreground">No Results for “{query}”</p>
     {:else}

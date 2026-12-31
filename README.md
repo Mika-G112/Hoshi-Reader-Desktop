@@ -6,21 +6,69 @@
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
 ![License](https://img.shields.io/github/license/Manhhao/Hoshi-Reader-Desktop)
 
-This fork of [Hoshi Reader Desktop](https://github.com/Manhhao/Hoshi-Reader-Desktop) redesigns the home screen and reading interface while keeping the original features.
-
-|                      Previous UI                      |                        Updated UI                        |
-| :---------------------------------------------------: | :------------------------------------------------------: |
-| ![Previous home screen](.github/screenshots/home.png) | ![Updated home screen](.github/screenshots/new/home.png) |
-|  ![Previous reader](.github/screenshots/reader.png)   |  ![Updated reader](.github/screenshots/new/reader.png)   |
-
-<p align="center">
-    <img src=".github/screenshots/shelf.png" width="49%" alt="shelf">
-    <img src=".github/screenshots/statistics.png" width="49%" alt="statistics">
-    <img src=".github/screenshots/gallery.png" width="49%" alt="gallery">
-    <img src=".github/screenshots/dictionary.png" width="49%" alt="dictionary">
-</p>
+This fork is based on [Hoshi Reader Desktop](https://github.com/Manhhao/Hoshi-Reader-Desktop) **1.3.3** and focuses on improving the user interface on **Windows**.
 
 </div>
+
+## UI changes
+
+- Added a custom Windows title bar with integrated window controls.
+- Redesigned the home screen, bookshelf and reading statistics, with a collapsible sidebar and a dedicated book search page.
+- Updated the reader toolbar, table of contents, image gallery and Sasayaki audiobook controls.
+- Refined the layout of dictionary search results and in-reader lookup pop-ups.
+- Replaced native context menus for books, text selections and audio sources with menus that match the app’s theme.
+- Standardized the appearance of dialogs, settings and form controls across the app.
+
+## Screenshots
+
+| Previous UI | Updated UI |
+| :---: | :---: |
+| ![Previous home screen](.github/screenshots/home.png) | ![Updated home screen](.github/screenshots/new/home.png) |
+| ![Previous bookshelf](.github/screenshots/shelf.png) | ![Updated bookshelf](.github/screenshots/new/shelf.png) |
+| ![Previous in-reader dictionary](.github/screenshots/reader.png) | ![Updated in-reader dictionary](.github/screenshots/new/reader.png) |
+| ![Previous dictionary search](.github/screenshots/dictionary.png) | ![Updated dictionary search for 星](.github/screenshots/new/dictionary.png) |
+| ![Previous image gallery](.github/screenshots/gallery.png) | ![Updated image gallery](.github/screenshots/new/gallery.png) |
+| ![Previous reading statistics](.github/screenshots/statistics.png) | ![Updated reading statistics](.github/screenshots/new/statistics.png) |
+
+### More screenshots
+
+<details>
+<summary>Library and book search</summary>
+
+![Book search results](.github/screenshots/new/search.png)
+
+| Collapsed sidebar | Book actions |
+| :---: | :---: |
+| ![Bookshelf with the sidebar collapsed](.github/screenshots/new/shlef2.png) | ![Book context menu](.github/screenshots/new/shelf3.png) |
+
+| Multiple selection | Shelf actions |
+| :---: | :---: |
+| ![Selected books and bulk actions](.github/screenshots/new/shlef4.png) | ![Shelf context menu](.github/screenshots/new/shlef5.png) |
+
+</details>
+
+<details>
+<summary>Table of contents and highlights</summary>
+
+| Table of contents | Text highlighting |
+| :---: | :---: |
+| ![Reader with the table of contents open](.github/screenshots/new/reader3.png) | ![Highlight color menu for selected text](.github/screenshots/new/reader4.png) |
+
+</details>
+
+<details>
+<summary>Dictionary settings</summary>
+
+![Dictionary management and lookup settings](.github/screenshots/new/settings.png)
+
+</details>
+
+<details>
+<summary>Sasayaki audiobooks</summary>
+
+![Sasayaki audiobook player with synchronized text highlighting and playback controls](.github/screenshots/new/reader2.png)
+
+</details>
 
 ## Download
 

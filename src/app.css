@@ -324,3 +324,14 @@ textarea::-webkit-scrollbar {
       calc(100% - 48px) 100%;
   }
 }
+
+@utility scroll-fade-t {
+  @apply scroll-fade-y;
+  animation-name: reveal-top;
+}
+
+@utility scroll-fade-b {
+  @apply scroll-fade-y;
+  animation-name: reveal-bottom;
+  animation-range: calc(100% - 48px) 100%;
+}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { shellConfig, saveShellConfig } from './shellConfig.svelte'
-  import { fade } from 'svelte/transition'
+  import Titlebar from './Titlebar.svelte'
 
   let {
     open = $bindable(),
@@ -88,21 +88,14 @@
   }
 </script>
 
-<div
-  class={['relative max-w-[45vw] shrink-0 bg-background transition-[width] duration-250']}
-  style:width="{open ? width : 0}px"
->
+<div class={['relative max-w-[45vw] shrink-0 bg-background']} style:width="{open ? width : 0}px">
   <div class="h-full overflow-clip">
     {#if open}
-      <aside
-        class="flex h-full flex-col border-r py-2"
-        style:min-width="{MIN_WIDTH}px"
-        transition:fade={{ duration: 120 }}
-      >
+      <aside class={['relative flex h-full flex-col border-r py-2']} style:min-width="{MIN_WIDTH}px">
+        <Titlebar class="h-8 w-full" />
         {@render header?.()}
-
         <div
-          class="scroll-fade-b-4 scroll-fade-t-4 min-h-0 flex-1 scroll-fade-y scrollbar-none overflow-y-auto"
+          class="[--fade-size:2rem] min-h-0 flex-1 scroll-fade-y scrollbar-none overflow-y-auto"
           {onscrollcapture}
         >
           {@render children()}

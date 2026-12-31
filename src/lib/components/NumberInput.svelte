@@ -34,11 +34,14 @@
   let input: HTMLInputElement
 
   function commit() {
-    if (!input.validity.valid) {
+    let next = input.valueAsNumber
+    if (max !== undefined && next > max) next = max
+    else if (min !== undefined && next < min) next = min
+    else if (!input.validity.valid) {
       input.value = String(value)
       return
     }
-    const next = input.valueAsNumber
+    input.value = String(next)
     if (next === value) return
     value = next
     onValueChange?.(next)
@@ -97,6 +100,11 @@
         'col-start-1 row-start-1 min-w-0 [appearance:textfield] bg-transparent text-center outline-none supports-[field-sizing:content]:field-sizing-content [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
         formatValue && 'peer opacity-0 focus:opacity-100'
       ]}
+      onkeydown={event => {
+        if (event.key !== 'Enter' || event.isComposing) return
+        event.preventDefault()
+        input.blur()
+      }}
       onchange={commit}
       onblur={commit}
     />

@@ -96,7 +96,7 @@
       class="z-100 w-(--bits-select-anchor-width) origin-(--bits-select-content-transform-origin) overflow-hidden rounded-xl bg-glass shadow backdrop-blur-md motion-safe:data-[state=closed]:animate-popover-out motion-safe:data-[state=open]:animate-popover-in"
     >
       <Select.Viewport
-        class="flex max-h-[min(15rem,var(--bits-select-content-available-height))] flex-col gap-1 overflow-y-auto overscroll-contain p-1.5"
+        class="flex max-h-[min(15rem,var(--bits-select-content-available-height))] scroll-fade-y flex-col gap-1 overflow-y-auto overscroll-contain p-1.5 [--fade-size:2rem]"
       >
         {#each options as option, i (option.value)}
           <Select.Item

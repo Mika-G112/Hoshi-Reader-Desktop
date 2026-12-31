@@ -18,6 +18,7 @@
   import Button from './components/Button.svelte'
   import Dialog from './components/Dialog.svelte'
   import NumberInput from './components/NumberInput.svelte'
+  import AlertDialog from './components/AlertDialog.svelte'
 
   let {
     compact = false,
@@ -90,22 +91,29 @@
     await refreshFonts()
   }
 
+  const customTheme = $derived(readerConfig.customThemes[readerConfig.customTheme])
+  let themeDialogOpen = $state(false)
+  let themeName = $state('')
+  let deleteFontDialogOpen = $state(false)
+  let deleteFontName = $state('')
+
+  function openThemeDialog() {
+    themeName = `Theme ${readerConfig.customThemes.length + 1}`
+    themeDialogOpen = true
+  }
+
+  function openDeleteFontDialog() {
+    deleteFontDialogOpen = true
+    deleteFontName = readerConfig.selectedFont
+  }
+
   async function deleteSelectedFont() {
-    if (!(await ask(`Delete "${readerConfig.selectedFont}"?`, { kind: 'warning' }))) return
     await invoke('delete_font', { fileName: readerConfig.selectedFontFile })
     readerConfig.selectedFont = defaultFonts[0]
     readerConfig.selectedFontFile = ''
     saveReaderConfig()
     await refreshFonts()
-  }
-
-  const customTheme = $derived(readerConfig.customThemes[readerConfig.customTheme])
-  let themeDialogOpen = $state(false)
-  let themeName = $state('')
-
-  function openThemeDialog() {
-    themeName = `Theme ${readerConfig.customThemes.length + 1}`
-    themeDialogOpen = true
+    deleteFontDialogOpen = false
   }
 
   function createTheme(event: SubmitEvent) {
@@ -289,6 +297,17 @@
       >
         <Plus class="size-4" />
       </Button>
+      {#if !compact && readerConfig.selectedFontFile}
+        <Button
+          tip="Delete Font"
+          variant="ghost"
+          class="size-8 shrink-0 bg-muted text-muted-foreground hover:text-destructive!"
+          type="button"
+          onclick={openDeleteFontDialog}
+        >
+          <Trash2 class="size-4" />
+        </Button>
+      {/if}
     </div>
   </SettingRow>
   {#await fontWeights then faces}
@@ -767,3 +786,11 @@
     </div>
   </form>
 </Dialog>
+
+<AlertDialog title="Delete Font" bind:open={deleteFontDialogOpen} onConfirm={deleteSelectedFont}>
+  {#snippet description()}
+    <p class="mt-1 text-xs text-muted-foreground">
+      Delete "{deleteFontName}"
+    </p>
+  {/snippet}
+</AlertDialog>
