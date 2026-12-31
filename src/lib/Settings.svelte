@@ -1462,11 +1462,11 @@
     </div>
   </main>
 
-  <Dialog bind:open={transfersDialogOpen} class="flex max-h-[calc(100dvh-2rem)] max-w-md! flex-col p-4">
+  <Dialog bind:open={transfersDialogOpen} class="flex h-[85vh] max-w-[75vw]! flex-col px-2 pt-4 pb-4">
     {#snippet title({ props })}
       <h3 {...props} class="mb-3 px-6 text-center text-base font-semibold">Sync Queue</h3>
     {/snippet}
-    <div class="flex max-h-[65vh] min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain">
+    <div class="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-4">
       {#each queueSections as section (section.label)}
         <section>
           <h4 class="mb-1.5 px-1 text-xs font-medium text-muted-foreground">{section.label}</h4>
@@ -1474,13 +1474,15 @@
             {#each section.items as item (item.key)}
               {@const direction =
                 item.transfer?.state === 'interrupted' ? item.direction : (item.transfer?.direction ?? item.direction)}
-              <li class="flex items-center gap-3 px-3 py-2">
-                <div class="aspect-[2/3] w-12 shrink-0 overflow-hidden rounded-sm">
-                  <BookCover
-                    title={item.title}
-                    src={item.cover && item.bookId ? schemeUrl('cover', item.bookId) + '?w=128' : null}
-                  />
-                </div>
+              <li class="flex items-center gap-4 px-2 py-2">
+                <BookCover
+                  class="w-32"
+                  bunko
+                  disableHover
+                  title={item.title}
+                  src={item.cover && item.bookId ? schemeUrl('cover', item.bookId) + '?w=128' : null}
+                />
+
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5 text-sm font-medium">
                     {#if direction === 'upload'}

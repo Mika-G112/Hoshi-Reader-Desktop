@@ -235,7 +235,7 @@
     ></div>
     <!-- center -->
     <div
-      class="absolute top-1.5 bottom-0 left-[5px] w-full rounded-xs bg-base-100 shadow"
+      class="absolute top-1.5 bottom-0 left-[5px] w-full rounded-[6px] bg-base-100 shadow"
       style:transform-origin="left center"
       style:perspective="3000px"
       style:transform={`rotateY(${isHovered ? -17 : 0}deg)`}
