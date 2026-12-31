@@ -12,6 +12,7 @@ This fork is based on [Hoshi Reader Desktop](https://github.com/Manhhao/Hoshi-Re
 
 ## UI changes
 
+- Migrated UI components from [daisyUI](https://daisyui.com/) to [Bits UI](https://bits-ui.com/).
 - Added a custom Windows title bar with integrated window controls.
 - Redesigned the home screen, bookshelf and reading statistics, with a collapsible sidebar and a dedicated book search page.
 - Updated the reader toolbar, table of contents, image gallery and Sasayaki audiobook controls.
@@ -21,14 +22,14 @@ This fork is based on [Hoshi Reader Desktop](https://github.com/Manhhao/Hoshi-Re
 
 ## Screenshots
 
-| Previous UI | Updated UI |
-| :---: | :---: |
-| ![Previous home screen](.github/screenshots/home.png) | ![Updated home screen](.github/screenshots/new/home.png) |
-| ![Previous bookshelf](.github/screenshots/shelf.png) | ![Updated bookshelf](.github/screenshots/new/shelf.png) |
-| ![Previous in-reader dictionary](.github/screenshots/reader.png) | ![Updated in-reader dictionary](.github/screenshots/new/reader.png) |
-| ![Previous dictionary search](.github/screenshots/dictionary.png) | ![Updated dictionary search for 星](.github/screenshots/new/dictionary.png) |
-| ![Previous image gallery](.github/screenshots/gallery.png) | ![Updated image gallery](.github/screenshots/new/gallery.png) |
-| ![Previous reading statistics](.github/screenshots/statistics.png) | ![Updated reading statistics](.github/screenshots/new/statistics.png) |
+|                            Previous UI                             |                                 Updated UI                                  |
+| :----------------------------------------------------------------: | :-------------------------------------------------------------------------: |
+|       ![Previous home screen](.github/screenshots/home.png)        |          ![Updated home screen](.github/screenshots/new/home.png)           |
+|        ![Previous bookshelf](.github/screenshots/shelf.png)        |           ![Updated bookshelf](.github/screenshots/new/shelf.png)           |
+|  ![Previous in-reader dictionary](.github/screenshots/reader.png)  |     ![Updated in-reader dictionary](.github/screenshots/new/reader.png)     |
+| ![Previous dictionary search](.github/screenshots/dictionary.png)  | ![Updated dictionary search for 星](.github/screenshots/new/dictionary.png) |
+|     ![Previous image gallery](.github/screenshots/gallery.png)     |        ![Updated image gallery](.github/screenshots/new/gallery.png)        |
+| ![Previous reading statistics](.github/screenshots/statistics.png) |    ![Updated reading statistics](.github/screenshots/new/statistics.png)    |
 
 ### More screenshots
 
@@ -37,21 +38,21 @@ This fork is based on [Hoshi Reader Desktop](https://github.com/Manhhao/Hoshi-Re
 
 ![Book search results](.github/screenshots/new/search.png)
 
-| Collapsed sidebar | Book actions |
-| :---: | :---: |
-| ![Bookshelf with the sidebar collapsed](.github/screenshots/new/shlef2.png) | ![Book context menu](.github/screenshots/new/shelf3.png) |
+|                              Collapsed sidebar                              |                       Book actions                       |
+| :-------------------------------------------------------------------------: | :------------------------------------------------------: |
+| ![Bookshelf with the sidebar collapsed](.github/screenshots/new/shelf2.png) | ![Book context menu](.github/screenshots/new/shelf3.png) |
 
-| Multiple selection | Shelf actions |
-| :---: | :---: |
-| ![Selected books and bulk actions](.github/screenshots/new/shlef4.png) | ![Shelf context menu](.github/screenshots/new/shlef5.png) |
+|                           Multiple selection                           |                       Shelf actions                       |
+| :--------------------------------------------------------------------: | :-------------------------------------------------------: |
+| ![Selected books and bulk actions](.github/screenshots/new/shelf4.png) | ![Shelf context menu](.github/screenshots/new/shelf5.png) |
 
 </details>
 
 <details>
 <summary>Table of contents and highlights</summary>
 
-| Table of contents | Text highlighting |
-| :---: | :---: |
+|                               Table of contents                                |                               Text highlighting                                |
+| :----------------------------------------------------------------------------: | :----------------------------------------------------------------------------: |
 | ![Reader with the table of contents open](.github/screenshots/new/reader3.png) | ![Highlight color menu for selected text](.github/screenshots/new/reader4.png) |
 
 </details>
@@ -69,22 +70,6 @@ This fork is based on [Hoshi Reader Desktop](https://github.com/Manhhao/Hoshi-Re
 ![Sasayaki audiobook player with synchronized text highlighting and playback controls](.github/screenshots/new/reader2.png)
 
 </details>
-
-## Download
-
-[![Download](https://img.shields.io/github/v/release/Manhhao/Hoshi-Reader-Desktop?label=Download&style=for-the-badge&logo=github&color=5283f7)](https://github.com/Manhhao/Hoshi-Reader-Desktop/releases/latest)
-
-Download the `.dmg` for macOS 15+ (Apple Silicon) or the `-setup.exe` for Windows.
-
-## Features
-
-- Vertical (縦書き) and horizontal (横書き) text
-- Pop-up dictionary with support for Yomitan term, frequency, pitch and kanji dictionaries
-- Audio support for local and remote sources
-- Sasayaki (audiobooks)
-- Reading statistics
-- Mining using AnkiConnect (mainly supports handlebars used by [Lapis](https://github.com/donkuri/lapis#how-to-use-lapis))
-- Syncing of books, shelves, bookmarks, highlights and Sasayaki with iOS and Android
 
 ## Development
 
@@ -115,14 +100,6 @@ pnpm tauri build --no-sign --config '{"bundle":{"createUpdaterArtifacts":false}}
 
 To enable Google Drive sync, set `HOSHI_GOOGLE_CLIENT_ID` and `HOSHI_GOOGLE_CLIENT_SECRET` from your own Google Cloud project before building.
 
-## Contributing
-
-If you're planning on contributing something significant, please open an issue or message me on Discord ([manhhao](https://discord.com/users/278886957667319808)) first.
-
-## Issues
-
-Please open an issue [here](https://github.com/Manhhao/Hoshi-Reader-Desktop/issues) or in the TMW thread.
-
 ## Libraries
 
 | Name                                                            | License          |
@@ -136,7 +113,7 @@ Please open an issue [here](https://github.com/Manhhao/Hoshi-Reader-Desktop/issu
 | [ogg](https://github.com/RustAudio/ogg)                         | BSD-3-Clause     |
 | [rubato](https://github.com/HEnquist/rubato)                    | MIT / Apache-2.0 |
 | [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss)     | MIT              |
-| [daisyUI](https://github.com/saadeghi/daisyui)                  | MIT              |
+| [Bits UI](https://github.com/huntabyte/bits-ui)                 | MIT              |
 | [Lucide](https://github.com/lucide-icons/lucide)                | ISC              |
 
 ## Attribution
